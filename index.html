@@ -1,179 +1,159 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <title>Sense - a JSON aware interface to ElasticSearch</title>
-    <link href="lib/bootstrap/css/bootstrap.min.css" type="text/css" rel="stylesheet"/>
-    <link href="lib/font-awesome/css/font-awesome.min.css" type="text/css" rel="stylesheet"/>
-    <link href="lib/jqueryui/jquery-ui-1.9.2.custom.min.css" type="text/css" rel="stylesheet"/>
-    <link href="sense.css" rel="stylesheet" type="text/css"/>
-</head>
-<body>
-<div class="navbar">
-    <div class="navbar-inner">
-        <span class="brand" id="server_label">Server</span>
-
-        <form class="navbar-form pull-left" onsubmit="javascript:return false;">
-            <input id="es_server" type="text" class="span5" value="localhost:9200"/>
-        </form>
-        <button class="pull-left btn btn-link"><span id="notification" style="visibility: hidden"
-                                                     class="label label-info"></span></button>
-        <span id="new_version" style="font-weight:bold; padding: 10px 20px 10px;float: left;color: black;display:none;"><a href="https://github.com/StephaneBour/sense-chrome" target="_blank">A new version is available, make a "git pull"</a></span>
-        <button id="help_btn" class="btn pull-right-btn" data-toggle="modal" data-target="#help_popup">Help</button>
-        <button id="history_btn" class="btn pull-right-btn" data-toggle="modal" data-target="#history_popup">History
-        </button>
-        <button id="saved_btn" class="btn pull-right-btn" data-toggle="modal" data-target="#saved_popup">Saved query
-        </button>
-        <button id="export_csv" class="btn btn-info hide pull-right-btn">Export source in CSV
-        </button>
-
-    </div>
-</div>
-<div id="main" class="container-fluid">
-    <div id="editor" class="editor_position">GET _search
-        {
-        "query": { "match_all": {} }
-        }
-    </div>
-    <div id="output">{}</div>
-    <div id="editor_actions">
-        <div class="btn-group">
-            <a class="btn btn-small btn-link" id="send" href="#" data-toggle="tooltip" title="click to send request"><i
-                    class="icon-play"></i></a>
-            <a class="btn btn-small btn-link" id="request_wrench" data-toggle="dropdown" href="#"><i
-                    class="icon-wrench"></i></a>
-            <ul class="dropdown-menu">
-                <li><a id="copy_as_curl" tabindex="-1" href="#">Copy as cURL</a></li>
-                <li><a id="copy_as_php" tabindex="-1" href="#">Copy as PHP</a></li>
-                <li><a id="copy_for_elasticdump" tabindex="-1" href="#">Copy for Elasticdump</a></li>
-                <li><a id="query_save" tabindex="-1" href="#">Save query</a></li>
-                <li><a id="auto_indent" tabindex="-1" href="#">Auto indent</a></li>
-            </ul>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sense · Elasticsearch 工作台</title>
+    <link rel="stylesheet" href="app/vendor/codemirror.css" />
+    <link rel="stylesheet" href="app/vendor/show-hint.css" />
+    <link rel="stylesheet" href="app/ui.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#0a8273" />
+          <path
+            d="m7 12 9-5 9 5-9 5zM7 17l9 5 9-5M7 22l9 5 9-5"
+            stroke="white"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+            fill="none"
+          /></svg
+        >Sense
+      </div>
+      <span class="beta">BETA 1</span>
+      <select id="cluster" aria-label="集群"></select
+      ><button id="settings">连接设置</button><button id="connect">检测版本</button>
+      <div class="stretch"></div>
+      <button id="docs">离线手册</button><button id="library">历史与收藏</button
+      ><button id="theme" title="切换亮色或深色" aria-label="切换主题">◐</button>
+    </header>
+    <section id="summary">
+      <i id="light"></i><span id="endpoint"></span><span id="version"></span
+      ><span id="notice" role="status"></span>
+    </section>
+    <main>
+      <article id="left">
+        <nav>
+          <div class="seg">
+            <button id="rest" class="active">REST</button><button id="esql">ES|QL</button>
+          </div>
+          <div class="stretch"></div>
+          <button id="format" title="Ctrl + I">格式化</button><button id="save">收藏</button>
+          <button class="primary" id="run">▶　运行 <kbd>Ctrl ↵</kbd></button>
+        </nav>
+        <div id="edit"></div>
+        <aside>
+          <div class="line">
+            <b id="term">离线参考</b><small id="source"></small>
+            <div class="stretch"></div>
+            <button id="comment" title="将当前参考插入为 // 注释">＋ 注释</button>
+          </div>
+          <div id="note"></div>
+        </aside>
+      </article>
+      <article id="right">
+        <nav>
+          <div class="seg">
+            <button id="json" class="active">原文</button><button id="pretty">JSON</button
+            ><button id="grid">表格</button>
+          </div>
+          <div class="stretch"></div>
+          <button id="copy">复制</button
+          ><select id="export" aria-label="导出">
+            <option value="">导出 ↓</option>
+            <option>CSV</option>
+            <option>TSV</option>
+            <option>JSON</option></select
+          ><button id="clear">清空</button>
+        </nav>
+        <div id="result">
+          <div id="empty">
+            <svg viewBox="0 0 90 74" width="90" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="17" y="7" width="56" height="58" rx="9" />
+              <path d="M17 23h56M26 15h3m4 0h3m-9 17 8 7-8 7m13 0h13" />
+              <circle cx="69" cy="56" r="13" fill="var(--paper)" />
+              <path d="m64 56 4 4 7-8" />
+            </svg>
+            <h2>等待执行请求</h2>
+            光标放在请求内，按 Ctrl + Enter 运行<br />仅向上方选定的集群发送请求
+          </div>
+          <pre hidden id="raw"></pre>
+          <table hidden></table>
         </div>
-    </div>
-    <ul id="autocomplete" style="left: -1000px;"></ul>
-</div>
-
-
-<div id="help_popup" class="modal hide fade" data-keyboard="true">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
-        <h3>Help</h3>
-    </div>
-    <div class="modal-body">
-        <h4>Request format</h4>
-
-        <div id="help_requests">
-            You can type one or more requests in the white editor. Sense understands requests in a compact format:
-            <div id="example_editor_container">
-            </div>
+        <footer>
+          <span id="status">尚无响应</span>
+          <div class="stretch"></div>
+          <button id="prev">←</button><small id="page"></small><button id="next">→</button>
+        </footer>
+      </article>
+    </main>
+    <dialog id="manualDialog">
+      <div class="line">
+        <h2>离线手册</h2>
+        <div class="stretch"></div>
+        <button id="done">关闭</button>
+      </div>
+      <input
+        id="lookup"
+        placeholder="搜索路径、参数、类型或说明，例如 date_histogram"
+        aria-label="搜索本地手册"
+      /><small id="count"></small>
+      <div id="matches"></div>
+    </dialog>
+    <dialog id="profile">
+      <form id="config">
+        <h2>集群连接</h2>
+        <label>显示名称<input id="name" required maxlength="60" /></label>
+        <label
+          >端点 · 可含代理路径<input type="url" required id="url" placeholder="https://localhost:9200"
+        /></label>
+        <label
+          >认证方式<select id="auth">
+            <option value="none">无认证</option>
+            <option>Basic</option>
+            <option value="ApiKey">API Key · 已编码</option>
+            <option>Bearer</option>
+          </select></label
+        >
+        <label id="userLabel">用户名<input id="user" autocomplete="off" /></label>
+        <label id="passLabel"
+          >密码或令牌 · 仅当前页面有效<input id="secret" type="password" autocomplete="new-password"
+        /></label>
+        <label
+          >离线参考版本（检测成功后自动更新）<select id="manual">
+            <option>6.8</option>
+            <option>7.17</option>
+            <option>8.19</option>
+            <option>9.6</option>
+          </select></label
+        >
+        <small>保存不会联网。请使用可信 HTTPS 端点。私有证书需先在系统中受信任。</small>
+        <div class="line">
+          <button type="button" id="remove">删除</button
+          ><button type="button" id="create">新增集群</button>
+          <div class="stretch"></div>
+          <button type="button" id="cancel">取消</button><button class="primary">保存</button>
         </div>
-        <h4>Keyboard tips</h4>
-        <dl class="dl-horizontal">
-            <dt></dt>
-            <dd><strong>General editing</strong></dd>
-            <dt>Ctrl/Cmd + I</dt>
-            <dd>Auto indent current request</dd>
-            <dt>Ctrl + Space</dt>
-            <dd>Open Auto complete (even if not typing)</dd>
-            <dt>Ctrl/Cmd + Enter</dt>
-            <dd>Submit request</dd>
-            <dt>Ctrl/Cmd + Shift + C</dt>
-            <dd>Copy request in cURL format</dd>
-            <dt>Ctrl/Cmd + Up/Down</dt>
-            <dd>Jump to the previous/next request start or end.</dd>
-            <dt>Ctrl/Cmd + Alt + L</dt>
-            <dd>Collapse/expand current scope.</dd>
-        </dl>
-        <dl class="dl-horizontal">
-            <dt></dt>
-            <dd><strong>When auto-complete is visible</strong></dd>
-            <dt>Down arrow</dt>
-            <dd>Switch focus to auto-complete menu. Use arrows to further select a term</dd>
-            <dt>Enter/Tab</dt>
-            <dd>Select the currently selected or the top most term in auto-complete menu</dd>
-            <dt>Esc</dt>
-            <dd>Close auto-complete menu</dd>
-        </dl>
-
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn btn-primary" data-dismiss="modal" aria-hidden="true">Got it</a>
-    </div>
-</div>
-<div id="history_popup" class="modal hide fade" data-keyboard="true">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
-        <h3>History</h3>
-    </div>
-    <div class="modal-body">
-        <ul class="nav nav-list">
-            <!--<li><a href="#"><i class="icon-chevron-right"></i><span></span></a></li>-->
-        </ul>
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn pull-left" id="hist_clear">Clear</a>
-
-        <a href="#" class="btn" data-dismiss="modal">Cancel</a>
-        <a href="#" class="btn btn-primary" data-dismiss="modal" aria-hidden="true">Select</a>
-    </div>
-</div>
-
-<div id="saved_popup" class="modal hide fade" data-keyboard="true">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
-        <h3>Saved query</h3>
-    </div>
-    <div class="modal-body">
-        <ul class="nav nav-list">
-            <!--<li><a href="#"><i class="icon-chevron-right"></i><span></span></a></li>-->
-        </ul>
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn" data-dismiss="modal">Cancel</a>
-        <a href="#" class="btn btn-primary" data-dismiss="modal" aria-hidden="true">Select</a>
-    </div>
-</div>
-
-<div id="welcome_popup" class="modal hide fade" data-keyboard="true" data-remote="welcome.html">
-    <div class="modal-header">
-        <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
-        <h3>Welcome to Sense</h3>
-    </div>
-    <div class="modal-body">
-    </div>
-    <div class="modal-footer">
-        <a href="#" class="btn btn-primary" data-dismiss="modal" aria-hidden="true">Get to work</a>
-    </div>
-</div>
-
-<textarea class="out_of_screen" id="clipboardStaging"> </textarea>
-
-</body>
-<script src="lib/jquery-1.8.3.min.js" type="text/javascript"></script>
-<script src="lib/jqueryui/jquery-ui-1.9.2.custom.min.js" type="text/javascript"></script>
-<script src="lib/bootstrap/js/bootstrap.min.js" type="text/javascript"></script>
-<script src="lib/moment.min.js" type="text/javascript"></script>
-<script src="lib/src-noconflict/ace.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/utils.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/kb.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/aliases.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/aggs.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/cluster.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/filter.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/facets.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/globals.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/indices.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/query.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/search.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/settings.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/templates.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/warmers.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/mappings.js" type="text/javascript" charset="utf-8"></script>
-<script src="kb/misc.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/curl.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/base.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/mappings.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/history.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/saved.js" type="text/javascript" charset="utf-8"></script>
-<script src="src/autocomplete.js" type="text/javascript" charset="utf-8"></script>
+      </form>
+    </dialog>
+    <dialog id="queries">
+      <div class="line">
+        <h2>历史与收藏</h2>
+        <div class="stretch"></div>
+        <button id="purge">清空历史</button><button id="close">关闭</button>
+      </div>
+      <small>历史仅保存在当前页面，收藏保存在本机。选择后追加到编辑区。</small>
+      <div id="items"></div>
+    </dialog>
+    <script src="app/vendor/codemirror.js"></script>
+    <script src="app/vendor/javascript.js"></script>
+    <script src="app/vendor/show-hint.js"></script>
+    <script src="app/vendor/closebrackets.js"></script>
+    <script src="app/vendor/matchbrackets.js"></script>
+    <script src="app/core.js"></script>
+    <script src="app/reference.js"></script>
+    <script src="app/main.js"></script>
+  </body>
 </html>

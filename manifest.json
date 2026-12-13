@@ -1,23 +1,26 @@
 {
-   "background": {
-      "service_worker": "src/background.js"
-   },
-   "action": {
-      "default_icon": {
-         "19": "icons/logo19.png",
-         "38": "icons/logo38.png"
-      }
-   },
-   "description": "A JSON aware developer console to ElasticSearch (fork).",
-   "icons": {
-      "128": "icons/logo128.png",
-      "16": "icons/logo16.png",
-      "48": "icons/logo48.png"
-   },
-   "manifest_version": 3,
-   "name": "Sense (BS Fork)",
-   "host_permissions": ["http://*/*", "https://*/*"],
-   "permissions": [ "tabs", "clipboardWrite",  "storage", "webRequest", "declarativeNetRequest" ],
-   "update_url": "https://clients2.google.com/service/update2/crx",
-   "version": "0.1"
+  "manifest_version": 3,
+  "name": "Sense · Offline Console",
+  "version": "0.2.0.1",
+  "version_name": "0.2.0-beta.1",
+  "minimum_chrome_version": "109",
+  "description": "Offline Elasticsearch REST and ES|QL console with local documentation.",
+  "background": {
+    "service_worker": "app/background.js"
+  },
+  "action": {
+    "default_title": "打开 Sense"
+  },
+  "icons": {
+    "16": "icons/logo16.png",
+    "48": "icons/logo48.png",
+    "128": "icons/logo128.png"
+  },
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' http: https:; base-uri 'none'; form-action 'none'"
+  }
 }

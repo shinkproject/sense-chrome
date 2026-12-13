@@ -1,0 +1,750 @@
+'use strict'
+;(function () {
+  const $ = (id) => document.getElementById(id)
+  const sample = 'GET /_search\n{\n  "query": {\n    "match_all": {}\n  },\n  "size": 10\n}'
+  const defaultProfile = {
+    name: '本地集群',
+    url: 'http://localhost:9200',
+    auth: 'none',
+    user: '',
+    version: '8.19',
+  }
+  const profiles = JSON.parse(localStorage.getItem('sense.profiles') || 'null') || [defaultProfile]
+  let profile = profiles[Number(localStorage.getItem('sense.index'))] || profiles[0]
+  const secrets = new WeakMap(),
+    drafts = new WeakMap(),
+    history = new WeakMap(),
+    verified = new WeakSet()
+  let controller,
+    reference,
+    generation = 0,
+    busy = false,
+    language = 'rest',
+    editing
+  const cm = CodeMirror($('edit'), {
+    value: sample,
+    mode: { name: 'javascript', json: true },
+    lineNumbers: true,
+    autoCloseBrackets: true,
+    matchBrackets: true,
+    indentUnit: 2,
+    lineWrapping: true,
+    undoDepth: 60,
+    extraKeys: {
+      'Ctrl-Enter': run,
+      'Cmd-Enter': run,
+      'Ctrl-Space': complete,
+      'Ctrl-I': format,
+      'Cmd-I': format,
+      Tab: (editor) => editor.execCommand('indentMore'),
+    },
+  })
+  function message(s, error) {
+    $('notice').textContent = s
+    $('notice').className = error ? 'error' : ''
+  }
+  function saveLocal(key, data) {
+    try {
+      localStorage.setItem('sense.' + key, JSON.stringify(data))
+    } catch (e) {
+      message('本地存储已满，未能保存', true)
+    }
+  }
+  function theme(dark) {
+    document.body.classList.toggle('dark', dark)
+    localStorage.setItem('sense.theme', dark ? 'dark' : 'light')
+    cm.refresh()
+  }
+  $('theme').onclick = () => theme(!document.body.classList.contains('dark'))
+  theme(localStorage.getItem('sense.theme') === 'dark')
+  function current() {
+    return Sense.request(cm.getValue().split('\n'), cm.getCursor().line)
+  }
+  function snapshot() {
+    const d = drafts.get(profile) || { rest: sample, esql: 'ROW message = "你好，Sense"\n| LIMIT 10' }
+    d[language] = cm.getValue()
+    drafts.set(profile, d)
+  }
+  function mode(next) {
+    snapshot()
+    language = next
+    cm.setOption('mode', language === 'rest' ? { name: 'javascript', json: true } : null)
+    cm.setValue(drafts.get(profile)[next])
+    cm.clearHistory()
+    for (const id of ['rest', 'esql']) $(id).classList.toggle('active', next === id)
+    $('format').disabled = next === 'esql'
+    describe()
+  }
+  $('rest').onclick = () => mode('rest')
+  $('esql').onclick = () => mode('esql')
+  function select(p) {
+    snapshot()
+    stop()
+    reset()
+    profile = p
+    $('cluster').length = 0
+    profiles.forEach((x, i) => $('cluster').add(new Option(x.name, String(i))))
+    $('cluster').selectedIndex = profiles.indexOf(p)
+    saveLocal('profiles', profiles)
+    saveLocal('index', profiles.indexOf(p))
+    $('endpoint').textContent = p.url + ' · ' + (p.auth === 'none' ? '无认证' : p.auth)
+    cm.setValue((drafts.get(p) || {}).rest || sample)
+    language = 'rest'
+    mode('rest')
+    message('')
+    loadDocs()
+  }
+  $('cluster').onchange = () => select(profiles[$('cluster').selectedIndex])
+  async function loadDocs() {
+    const ticket = ++generation
+    reference = null
+    const version = profile.version
+    doc(null)
+    $('version').textContent = 'ES ' + version + (verified.has(profile) ? ' · 已连接' : ' · 离线参考')
+    $('light').className = verified.has(profile) ? 'ok' : ''
+    $('esql').disabled = !Sense.esql(version)
+    if ($('esql').disabled && language === 'esql') mode('rest')
+    try {
+      const data = await (await fetch('app/docs/' + version[0] + '.json')).json()
+      if (ticket !== generation) return
+      const minor = Number(version.split('.')[1])
+      const key =
+        data.index[minor] ||
+        (version.startsWith('8.3.') || version === '8.3'
+          ? '8.2'
+          : version.startsWith('6.') && minor < 7
+            ? '6.7'
+            : null)
+      const delta = key ? await (await fetch('app/docs/' + key + '.json')).json() : null
+      if (ticket !== generation) return
+      reference = Reference(data, version, delta)
+      describe()
+    } catch (e) {
+      message('离线参考加载失败，请检查安装包', true)
+    }
+  }
+  function edit(p) {
+    editing = p
+    for (const k of ['name', 'url', 'auth', 'user']) $(k).value = p ? p[k] : k === 'auth' ? 'none' : ''
+    $('secret').value = (p && secrets.get(p)) || ''
+    $('manual').value = p ? p.version : '8.19'
+    if (!$('manual').value) $('manual').add(new Option(p.version, p.version, true, true))
+    $('remove').disabled = !p || profiles.length === 1
+    $('auth').onchange()
+    if (!$('profile').open) $('profile').showModal()
+  }
+  $('auth').onchange = () => {
+    $('userLabel').hidden = $('auth').value !== 'Basic'
+    $('passLabel').hidden = $('auth').value === 'none'
+  }
+  for (const k of ['url', 'auth', 'user'])
+    $(k).addEventListener('input', () => {
+      $('secret').value = ''
+    })
+  $('settings').onclick = () => edit(profile)
+  $('cancel').onclick = () => $('profile').close()
+  $('profile').onclose = () => {
+    $('secret').value = ''
+  }
+  $('create').onclick = () => edit(null)
+  $('remove').onclick = () => {
+    if (confirm('删除该连接和它的临时草稿？')) {
+      profiles.splice(profiles.indexOf(editing), 1)
+      $('profile').close()
+      select(profiles[0])
+    }
+  }
+  $('config').onsubmit = (e) => {
+    e.preventDefault()
+    try {
+      const url = Sense.endpoint($('url').value.trim()),
+        auth = $('auth').value,
+        secret = $('secret').value
+      if (
+        auth !== 'none' &&
+        url.startsWith('http:') &&
+        !confirm('HTTP 将以明文传输凭据。继续使用此端点？')
+      )
+        return
+      const p = {
+        name: $('name').value.trim(),
+        url,
+        auth,
+        user: auth === 'Basic' ? $('user').value : '',
+        version: $('manual').value,
+      }
+      if (!p.name) throw Error('名称不能为空')
+      if (profiles.some((x) => x !== editing && x.name === p.name)) throw Error('请使用不同的集群名称')
+      if (editing) {
+        snapshot()
+        profiles[profiles.indexOf(editing)] = p
+        if (editing.url === url && drafts.has(editing)) drafts.set(p, drafts.get(editing))
+      } else profiles.push(p)
+      if (auth !== 'none') secrets.set(p, secret)
+      $('profile').close()
+      select(p)
+    } catch (err) {
+      alert(err.message)
+    }
+  }
+  function stop() {
+    clearTimeout(timer)
+    if (cm.state.completionActive) cm.closeHint()
+    if (controller) controller.abort()
+    controller = null
+    busy = false
+    $('run').textContent = '▶　运行  Ctrl ↵'
+    $('connect').disabled = false
+  }
+  async function send(r, signal) {
+    const res = await fetch(
+      Sense.target(profile.url, r.path),
+      Sense.options(profile, secrets.get(profile), r, signal),
+    )
+    return res
+  }
+  async function read(res, limit) {
+    if (!res.body) return ''
+    const reader = res.body.getReader(),
+      decoder = new TextDecoder('utf-8')
+    let value = '',
+      count = 0
+    try {
+      while (true) {
+        const x = await reader.read()
+        if (x.done) return value + decoder.decode()
+        count += x.value.length
+        if (count > limit) {
+          await reader.cancel()
+          throw Error('响应超过安全上限，请减少 size 或使用 filter_path')
+        }
+        value += decoder.decode(x.value, { stream: true })
+      }
+    } finally {
+      reader.releaseLock()
+    }
+  }
+  async function detect(signal) {
+    const res = await send({ method: 'GET', path: '/' }, signal)
+    if (!res.ok) throw Error('版本检测失败 · HTTP ' + res.status + '，可手动设置参考版本')
+    const info = JSON.parse(await read(res, 1024 * 1024))
+    if (signal.aborted) return
+    const v = info.version && info.version.number
+    if (!/^[6789]\.\d+/.test(v)) throw Error('仅支持 Elasticsearch 6 至 9')
+    profile.version = v
+    verified.add(profile)
+    saveLocal('profiles', profiles)
+    await loadDocs()
+  }
+  async function execute(probe) {
+    if (busy) {
+      stop()
+      message('已取消')
+      return
+    }
+    let r
+    try {
+      if (!probe) {
+        if (language === 'esql') {
+          if (!Sense.esql(profile.version)) throw Error('ES|QL 需要 8.11 或更高版本')
+          r = { method: 'POST', path: '/_query', body: JSON.stringify({ query: cm.getValue() }) }
+        } else r = current()
+        if (r.method === 'DELETE' && !confirm('确认对 ' + profile.url + ' 执行 DELETE ' + r.path + '？'))
+          return
+        reset()
+      }
+      const submitted = probe
+        ? ''
+        : language === 'rest'
+          ? cm.getValue().split('\n').slice(r.first, r.last).join('\n')
+          : cm.getValue()
+      const submittedMode = language
+      const ac = new AbortController()
+      controller = ac
+      busy = true
+      const timeout = setTimeout(() => ac.abort(), 90000)
+      $('connect').disabled = true
+      $('run').textContent = '■　取消'
+      message(probe ? '正在检测版本…' : '请求中…')
+      try {
+        if (probe) {
+          await detect(ac.signal)
+          if (controller === ac) message('已更新离线参考')
+          return
+        }
+        const start = performance.now()
+        if (!verified.has(profile)) {
+          try {
+            await detect(ac.signal)
+          } catch (e) {
+            if (ac.signal.aborted) throw e
+          }
+          if (controller !== ac) return
+          if (r.path === '/_query' && !Sense.esql(profile.version))
+            throw Error('ES|QL 需要 8.11 或更高版本')
+        }
+        const res = await send(r, ac.signal)
+        const text = await read(res, 64 * 1024 * 1024)
+        if (controller !== ac) return
+        const ms = Math.round(performance.now() - start)
+        response = text
+        $('status').className = res.ok ? '' : 'error'
+        $('status').textContent =
+          res.status + ' · ' + ms + ' ms · ' + text.length.toLocaleString() + ' 字符'
+        const input = submitted
+        if (input.length <= 32768) {
+          const h = history.get(profile) || []
+          history.set(
+            profile,
+            [{ input, language: submittedMode }].concat(h.filter((x) => x.input !== input)).slice(0, 20),
+          )
+        }
+        message(r.method === 'GET' && r.body ? '含请求体的 GET 已通过 POST 发送' : '')
+        view(submittedMode === 'esql' && res.ok ? 'grid' : 'json')
+      } catch (err) {
+        if (ac === controller) {
+          message(ac.signal.aborted ? '请求超时' : err.message, true)
+          if (probe) {
+            verified.delete(profile)
+            loadDocs()
+          } else $('status').textContent = '请求失败'
+        }
+      } finally {
+        clearTimeout(timeout)
+        if (controller === ac) stop()
+      }
+    } catch (e) {
+      message(e.message, true)
+    }
+  }
+  function run() {
+    execute(false)
+  }
+  $('run').onclick = run
+  $('connect').onclick = () => execute(true)
+  function format() {
+    try {
+      const r = current(),
+        lines = cm.getValue().split('\n'),
+        body = lines.slice(r.first + 1, r.last).join('\n')
+      if (!body.trim()) return
+      if (r.ndjson) throw Error('NDJSON 每行一个对象，保留原有换行')
+      JSON.parse(Sense.strip(body))
+      cm.replaceRange(
+        Sense.pretty(body),
+        { line: r.first + 1, ch: 0 },
+        { line: r.last - 1, ch: lines[r.last - 1].length },
+      )
+    } catch (e) {
+      message(e.message, true)
+    }
+  }
+  $('format').onclick = format
+
+  let response = null,
+    table = null,
+    page = 0,
+    pages = 1,
+    tab = 'json'
+  const raw = $('raw'),
+    grid = document.querySelector('table')
+  function reset() {
+    response = null
+    table = null
+    page = 0
+    pages = 1
+    raw.textContent = ''
+    grid.textContent = ''
+    raw.hidden = grid.hidden = true
+    $('empty').hidden = false
+    $('status').textContent = '尚无响应'
+    $('status').className = ''
+    $('page').textContent = ''
+    $('next').disabled = $('prev').disabled = true
+    for (const id of ['json', 'pretty', 'grid']) $(id).classList.toggle('active', id === 'json')
+  }
+  $('clear').onclick = reset
+  function parsed() {
+    if (response.length > 8 * 1024 * 1024)
+      throw Error('表格与分隔符导出限 8M 字符，请缩小查询或导出原文')
+    if (!table) table = Sense.records(response)
+    return table
+  }
+  function view(id, index) {
+    if (response === null) return
+    try {
+      if (id === 'grid') parsed()
+      if (id === 'pretty') {
+        if (response.length > 512 * 1024) throw Error('超过 512K 字符，请使用分页原文')
+        JSON.parse(response)
+      }
+      tab = id
+      page = index || 0
+      for (const k of ['json', 'pretty', 'grid']) $(k).classList.toggle('active', id === k)
+      $('empty').hidden = true
+      grid.hidden = id !== 'grid'
+      raw.hidden = !grid.hidden
+      raw.textContent = ''
+      grid.textContent = ''
+      $('result').scrollTop = 0
+      if (id === 'grid') {
+        const { cols, rows } = table
+        if (cols.length > 500) throw Error('超过 500 列，请缩小字段范围')
+        pages = Math.max(1, Math.ceil(rows.length / 50))
+        const tr = grid.createTHead().insertRow()
+        for (const col of cols) {
+          const th = document.createElement('th')
+          th.textContent = col
+          tr.appendChild(th)
+        }
+        const body = grid.createTBody()
+        for (const row of rows.slice(page * 50, page * 50 + 50)) {
+          const line = body.insertRow()
+          cols.forEach((k, i) => {
+            line.insertCell().textContent = Sense.display(Sense.cell(row, k, i))
+          })
+        }
+        if (!rows.length) body.insertRow().insertCell().textContent = '0 条记录'
+      } else {
+        table = null
+        const data = id === 'pretty' ? Sense.pretty(response) : response
+        const size = 65536
+        pages = Math.max(1, Math.ceil(data.length / size))
+        function boundary(i) {
+          return /[\uDC00-\uDFFF]/.test(data.charAt(i)) ? i - 1 : i
+        }
+        raw.textContent = data.slice(boundary(page * size), boundary((page + 1) * size))
+      }
+      $('prev').disabled = page === 0
+      $('next').disabled = page + 1 >= pages
+      $('page').textContent = (table ? table.rows.length + ' 行 · ' : '') + (page + 1) + ' / ' + pages
+    } catch (e) {
+      message(e.message, true)
+      if (id !== 'json') view('json')
+    }
+  }
+  for (const id of ['json', 'pretty', 'grid']) $(id).onclick = () => view(id)
+  $('next').onclick = () => view(tab, page + 1)
+  $('prev').onclick = () => view(tab, page - 1)
+  $('copy').onclick = async () => {
+    try {
+      if (response !== null) {
+        await navigator.clipboard.writeText(response)
+        message('已复制完整原文')
+      }
+    } catch (e) {
+      message(e.message, true)
+    }
+  }
+  $('export').onchange = () => {
+    const kind = $('export').value.toLowerCase()
+    $('export').selectedIndex = 0
+    if (!kind || response === null) return
+    try {
+      const blob =
+        kind === 'json'
+          ? new Blob([response], { type: 'application/json' })
+          : new Blob(Array.from(Sense.delimited(parsed(), kind === 'csv' ? ',' : '\t')), {
+              type: (kind === 'csv' ? 'text/csv' : 'text/tab-separated-values') + ';charset=utf-8',
+            })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = 'sense-' + Date.now() + '.' + kind
+      a.click()
+      const link = a.href
+      setTimeout(() => URL.revokeObjectURL(link), 3000)
+    } catch (e) {
+      message(e.message, true)
+    } finally {
+      if (tab !== 'grid') table = null
+    }
+  }
+  function lookup() {
+    const list = reference.search($('lookup').value)
+    $('count').textContent =
+      'Elastic JS ' +
+      reference.version +
+      ' · ' +
+      list.length +
+      ' 项' +
+      (list.length > 100 ? '，显示前 100 项，请细化关键词' : '')
+    $('matches').textContent = ''
+    for (const item of list.slice(0, 100)) {
+      const line = document.createElement('section'),
+        title = document.createElement('b'),
+        type = document.createElement('small'),
+        note = document.createElement('div')
+      title.textContent = item.key
+      type.textContent = item.owner + ' · ' + item.type
+      note.textContent = item.note
+      line.append(title, type, note)
+      $('matches').appendChild(line)
+    }
+  }
+  $('docs').onclick = () => {
+    if (!reference) return
+    $('manualDialog').showModal()
+    lookup()
+    $('lookup').focus()
+  }
+  $('done').onclick = () => $('manualDialog').close()
+  $('manualDialog').onclose = () => {
+    $('matches').textContent = ''
+  }
+  let debounce
+  $('lookup').oninput = () => {
+    clearTimeout(debounce)
+    debounce = setTimeout(() => {
+      if (reference && $('manualDialog').open) lookup()
+    }, 120)
+  }
+  function bookmarks() {
+    return JSON.parse(localStorage.getItem('sense.saved') || '[]')
+  }
+  $('save').onclick = () => {
+    const title = prompt('本机收藏名称 · 请勿保存包含凭据的请求')
+    if (title) {
+      saveLocal('saved', bookmarks().concat({ title, input: cm.getValue(), language, url: profile.url }))
+      message('已收藏')
+    }
+  }
+  function library() {
+    $('items').textContent = ''
+    const saved = bookmarks()
+    for (const item of saved.filter((x) => x.url === profile.url).concat(history.get(profile) || [])) {
+      const line = document.createElement('div'),
+        b = document.createElement('button')
+      line.className = 'line'
+      b.textContent =
+        (item.title ? '★ ' + item.title : '↺ ' + item.input.slice(0, 80)) +
+        ' · ' +
+        item.language.toUpperCase()
+      b.title = item.input.slice(0, 500)
+      b.onclick = () => {
+        if (item.language === 'esql' && $('esql').disabled) return
+        mode(item.language)
+        if (language === 'esql') cm.setValue(item.input)
+        else
+          cm.replaceRange('\n\n' + item.input, {
+            line: cm.lastLine(),
+            ch: cm.getLine(cm.lastLine()).length,
+          })
+        $('queries').close()
+        cm.focus()
+      }
+      line.appendChild(b)
+      if (item.title) {
+        const del = document.createElement('button')
+        del.textContent = '删除'
+        del.onclick = () => {
+          saveLocal(
+            'saved',
+            saved.filter((x) => x !== item),
+          )
+          library()
+        }
+        line.appendChild(del)
+      }
+      $('items').appendChild(line)
+    }
+    if (!$('items').children.length) $('items').textContent = '当前集群暂无记录'
+    if (!$('queries').open) $('queries').showModal()
+  }
+  $('library').onclick = library
+  $('close').onclick = () => $('queries').close()
+  $('purge').onclick = () => {
+    history.delete(profile)
+    library()
+  }
+  let lastDoc
+  function doc(item) {
+    lastDoc = item
+    $('term').textContent = item ? item.key : '离线参考'
+    $('source').textContent = reference ? 'Elastic JS ' + reference.version : ''
+    $('note').textContent = item
+      ? item.info + (item.type && item.info.indexOf(item.type) < 0 ? '\n' + item.type : '')
+      : '将光标移到参数上查看说明。Ctrl + Space 打开补全，Tab 或 Enter 选中。输入 // 可补全注释。'
+    $('comment').disabled = !item
+  }
+  function info(pos) {
+    const lines = cm.getValue().split('\n')
+    if (language === 'esql') return { items: reference.entries(null, [], false, true) }
+    const r = Sense.request(lines, pos.line),
+      header = pos.line === r.first
+    const prefix = lines[pos.line].slice(0, pos.ch)
+    const params = header && prefix.includes('?')
+    const before = lines.slice(r.first + 1, pos.line)
+    if (r.ndjson) {
+      const prior = before.map((x) => Sense.strip(x).trim()).filter(Boolean)
+      for (const line of prior) {
+        if (r.bulkSource) {
+          r.bulkSource = null
+          continue
+        }
+        const op = line.match(/^\{\s*"(index|update|create)"\s*:/)
+        if (op) r.bulkSource = op[1]
+      }
+    }
+    const stack = Sense.context((r.ndjson ? [] : before).concat(header ? '' : prefix).join('\n'))
+    return { items: reference.entries(r, stack, params), header, params, r }
+  }
+  function describe(pos) {
+    if (!reference) return
+    try {
+      if (!pos || pos.line === undefined) pos = cm.getCursor()
+      const a = info(pos),
+        line = cm.getLine(pos.line)
+      const key =
+        line.slice(0, pos.ch).match(/[\w.]*$/)[0] + line.slice(pos.ch).match(/^[\w.]*/)[0] ||
+        (line.match(/"([^"]+)"\s*:/) || [])[1]
+      const item = a.items.find((x) => x.key === key)
+      if (item) return doc(item)
+      if (a.header) {
+        const api = reference.find(a.r)
+        if (api)
+          return doc({
+            key: api.id,
+            info: api.methods.join(' / ') + '  ' + api.paths.join('  ·  '),
+            type: api.req,
+          })
+      }
+      doc(null)
+    } catch (e) {
+      doc(null)
+    }
+  }
+  $('comment').onclick = () => {
+    if (!lastDoc) return
+    const pos = cm.getCursor()
+    let line = pos.line
+    if (language === 'rest' && line === current().first) line++
+    const comment = '// ' + lastDoc.key + ' — ' + lastDoc.info.replace(/\s+/g, ' ')
+    if (line > cm.lastLine())
+      cm.replaceRange('\n' + comment, { line: cm.lastLine(), ch: cm.getLine(cm.lastLine()).length })
+    else cm.replaceRange(cm.getLine(line).match(/^\s*/)[0] + comment + '\n', { line, ch: 0 })
+  }
+  function hints() {
+    if (!reference) return
+    const pos = cm.getCursor(),
+      line = cm.getLine(pos.line),
+      pre = line.slice(0, pos.ch),
+      post = line.slice(pos.ch)
+    const comment = /\/\/\s*[\w.]*$/.test(pre)
+    let partial = pre.match(/[\w.]*$/)[0],
+      items = [],
+      from = pos.ch - partial.length,
+      to = pos.ch + post.match(/^[\w.]*/)[0].length,
+      kind = 'field'
+    if (
+      language === 'rest' &&
+      /^\s*[A-Z]*$/i.test(pre) &&
+      !comment &&
+      (!pos.line || (partial && /^(G|P|D|H)/i.test(partial)))
+    ) {
+      kind = 'method'
+      items = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'PATCH'].map((key) => ({
+        key,
+        info: 'HTTP 请求方法',
+      }))
+    } else {
+      let a
+      try {
+        a = info(pos)
+      } catch (e) {
+        const head = pre.match(/^(GET|HEAD|POST|PUT|DELETE|PATCH)\s+$/i)
+        if (!head) return
+        a = { items: [], header: true }
+      }
+      items = a.items
+      const value = pre.match(/"([^"]+)"\s*:\s*"?[\w.]*$/)
+      if (value && !comment && language === 'rest') {
+        const field = items.find((x) => x.key === value[1])
+        if (field && field.values.length) {
+          kind = field.type === 'boolean' ? 'boolean' : 'value'
+          items = field.values.map((key) => ({ key, type: field.type, info: field.info }))
+        } else return
+      }
+      if (language === 'esql') kind = 'esql'
+      else if (a.params) kind = 'param'
+      else if (a.header && !comment) {
+        kind = 'path'
+        const method = pre.trim().split(/\s/)[0]
+        const prefix = pre.match(/\S*$/)[0]
+        from = pos.ch - prefix.length
+        to = pos.ch + post.match(/^[^\s?]*/)[0].length
+        partial = ''
+        items = reference.paths(method.toUpperCase(), prefix)
+      }
+    }
+    if (comment) kind = 'comment'
+    const list = items
+      .filter((x) => x.key.toLowerCase().startsWith(partial.toLowerCase()))
+      .sort((a, b) => a.key.length - b.key.length)
+      .map((item) => {
+        const k = item.key
+        let text = k
+        if (kind === 'comment') text += ' — ' + item.info.replace(/\s+/g, ' ')
+        if (kind === 'value' && line[from - 1] !== '"') text = JSON.stringify(k)
+        if (kind === 'method' && !post.startsWith(' ')) text += ' '
+        if (kind === 'param' && !post.startsWith('=')) text += '='
+        if (kind === 'field') {
+          const quoted = line[from - 1] === '"',
+            closed = line[to] === '"'
+          text = (quoted ? '' : '"') + k + (closed ? '' : '"')
+          if (!closed && !/^\s*:/.test(line.slice(to))) text += ': '
+        }
+        return {
+          text,
+          displayText: k,
+          render(li) {
+            li.appendChild(document.createTextNode(k))
+            const note = document.createElement('small')
+            note.textContent = item.info
+            li.appendChild(note)
+            li.title = item.info
+          },
+          item,
+        }
+      })
+    if (kind === 'field' && line[to] === '"' && !/^\s*:/.test(line.slice(to + 1))) {
+      to++
+      for (const x of list) x.text += '": '
+    }
+    const result = { from: { line: pos.line, ch: from }, to: { line: pos.line, ch: to }, list }
+    CodeMirror.on(result, 'select', (x) => doc(x.item))
+    return result
+  }
+  function complete() {
+    cm.showHint({ hint: hints, completeSingle: false, closeCharacters: /[\s()[\]{};>,]/ })
+  }
+  let timer,
+    composing = false
+  cm.getInputField().addEventListener('compositionstart', () => {
+    composing = true
+    clearTimeout(timer)
+  })
+  cm.getInputField().addEventListener('compositionend', () => {
+    composing = false
+  })
+  cm.on('inputRead', (editor, change) => {
+    clearTimeout(timer)
+    if (!composing && change.origin === '+input' && /[\w"/]$/.test(change.text.join('')))
+      timer = setTimeout(() => {
+        if (!composing && !cm.state.completionActive && cm.hasFocus()) complete()
+      }, 180)
+  })
+  cm.on('cursorActivity', () => describe())
+  let hover
+  $('edit').addEventListener('mousemove', (e) => {
+    clearTimeout(hover)
+    const pos = cm.coordsChar({ left: e.clientX, top: e.clientY }, 'window')
+    hover = setTimeout(() => {
+      if (!cm.state.completionActive) describe(pos)
+    }, 110)
+  })
+  $('edit').onmouseleave = () => {
+    clearTimeout(hover)
+    if (!cm.state.completionActive) describe()
+  }
+  select(profile)
+})()
