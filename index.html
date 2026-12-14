@@ -6,6 +6,7 @@
     <title>Sense · Elasticsearch 工作台</title>
     <link rel="stylesheet" href="app/vendor/codemirror.css" />
     <link rel="stylesheet" href="app/vendor/show-hint.css" />
+    <link rel="stylesheet" href="app/vendor/foldgutter.css" />
     <link rel="stylesheet" href="app/ui.css" />
   </head>
   <body>
@@ -22,7 +23,7 @@
           /></svg
         >Sense
       </div>
-      <span class="beta">BETA 1</span>
+      <span class="beta">BETA 3</span>
       <select id="cluster" aria-label="集群"></select
       ><button id="settings">连接设置</button><button id="connect">检测版本</button>
       <div class="stretch"></div>
@@ -40,6 +41,14 @@
             <button id="rest" class="active">REST</button><button id="esql">ES|QL</button>
           </div>
           <div class="stretch"></div>
+          <button id="complete">补全</button
+          ><select id="shortcut" aria-label="补全快捷键" title="更改补全快捷键">
+            <option>F2</option>
+            <option>F4</option>
+            <option value="Ctrl-Shift-Space">Ctrl Shift 空格</option>
+            <option value="Ctrl-Space">Ctrl 空格</option>
+            <option value="none">无快捷键</option>
+          </select>
           <button id="format" title="Ctrl + I">格式化</button><button id="save">收藏</button>
           <button class="primary" id="run">▶　运行 <kbd>Ctrl ↵</kbd></button>
         </nav>
@@ -48,9 +57,11 @@
           <div class="line">
             <b id="term">离线参考</b><small id="source"></small>
             <div class="stretch"></div>
+            <button id="template" title="填入当前空对象，不覆盖已有参数">填模板</button>
             <button id="comment" title="将当前参考插入为 // 注释">＋ 注释</button>
           </div>
           <div id="note"></div>
+          <pre id="syntax" hidden></pre>
         </aside>
       </article>
       <article id="right">
@@ -60,13 +71,13 @@
             ><button id="grid">表格</button>
           </div>
           <div class="stretch"></div>
-          <button id="copy">复制</button
+          <button id="locate" disabled>定位语句</button><button id="copy">复制</button
           ><select id="export" aria-label="导出">
             <option value="">导出 ↓</option>
             <option>CSV</option>
             <option>TSV</option>
             <option>JSON</option></select
-          ><button id="clear">清空</button>
+          ><button id="clear" title="清除当前编辑区的所有语句缓存">清缓存</button>
         </nav>
         <div id="result">
           <div id="empty">
@@ -79,10 +90,13 @@
             <h2>等待执行请求</h2>
             光标放在请求内，按 Ctrl + Enter 运行<br />仅向上方选定的集群发送请求
           </div>
+          <div id="tree" hidden></div>
           <pre hidden id="raw"></pre>
           <table hidden></table>
         </div>
+        <div id="explain" hidden><b id="resultKey"></b><span id="resultHint"></span></div>
         <footer>
+          <button id="collapse" hidden>收起</button><button id="expand" hidden>展开</button>
           <span id="status">尚无响应</span>
           <div class="stretch"></div>
           <button id="prev">←</button><small id="page"></small><button id="next">→</button>
@@ -100,6 +114,9 @@
         placeholder="搜索路径、参数、类型或说明，例如 date_histogram"
         aria-label="搜索本地手册"
       /><small id="count"></small>
+      <div id="scope"></div>
+      <div id="recipes"></div>
+      <div id="directory"></div>
       <div id="matches"></div>
     </dialog>
     <dialog id="profile">
@@ -152,8 +169,13 @@
     <script src="app/vendor/show-hint.js"></script>
     <script src="app/vendor/closebrackets.js"></script>
     <script src="app/vendor/matchbrackets.js"></script>
+    <script src="app/vendor/foldcode.js"></script>
+    <script src="app/vendor/brace-fold.js"></script>
+    <script src="app/vendor/foldgutter.js"></script>
     <script src="app/core.js"></script>
     <script src="app/reference.js"></script>
+    <script src="app/guide.js"></script>
+    <script src="app/runs.js"></script>
     <script src="app/main.js"></script>
   </body>
 </html>

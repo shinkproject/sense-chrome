@@ -100,6 +100,23 @@ function endpoints(v, names) {
   }
   return out
 }
+function descriptions(v) {
+  const result = {}
+  for (const file of fs.readdirSync(dir(v) + '/api').filter((x) => x.endsWith('.d.ts'))) {
+    const src = fs.readFileSync(dir(v) + '/api/' + file, 'utf8')
+    for (const m of src.matchAll(/\/\*\*([\s\S]*?)\*\/\s*([^\n]+)/g)) {
+      const req = m[2].match(/params\??:\s*T\.(\w+Request)/)
+      const msg = m[1]
+        .split('@')[0]
+        .replace(/^\s*\*\s*/gm, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (req && msg) result[req[1]] = msg
+    }
+  }
+  return result
+}
+const english = { 8: descriptions(8), 9: descriptions(9) }
 const fallback = types(9).graph
 for (const v of [6, 7, 8, 9]) {
   const { graph, names, enums } = types(Math.max(v, 7))
@@ -125,7 +142,21 @@ for (const v of [6, 7, 8, 9]) {
       for (const ref of type.match(/\b[A-Z]\w*/g) || []) visit(ref)
     }
   }
-  for (const api of apis) visit(api.req)
+  const summaries = {},
+    outputs = {}
+  function describe(api, model) {
+    const req = api.req
+    if (!req) return
+    const text = (english[v] || {})[req] || english[8][req] || english[9][req]
+    if (text) summaries[req] = text
+    const response = req.replace(/Request$/, 'Response')
+    const fields = model[response + '_body'] || model[response]
+    if (fields) outputs[req] = fields
+  }
+  for (const api of apis) {
+    visit(api.req)
+    describe(api, graph)
+  }
   for (const key of [
     'SearchRequest',
     'QueryDslQueryContainer',
@@ -143,16 +174,28 @@ for (const v of [6, 7, 8, 9]) {
   )
   const version = require(path.dirname(require.resolve('es' + v)) + '/package.json').version
   const index = {}
+  const baseOutputs = { ...outputs }
   const byId = Object.fromEntries(apis.map((a) => [a.id, a]))
   for (const [release, client] of Object.entries(require('./clients.json'))) {
     if (Number(release[0]) !== v) continue
     override = 'node_modules/.sense-reference/' + client.v
     const local = fs.existsSync(dir(v) + '/types.d.ts') ? types(v) : null
-    const methods = endpoints(v, names)
+    const methods = endpoints(v, local ? { ...local.names, ...names } : names)
     if (!methods.some((x) => x.id === 'search')) throw Error(client.v)
     const delta = { version: client.v, exclude: [], extra: [], fields: {}, enums: {} }
     for (const api of apis) if (!methods.some((x) => x.id === api.id)) delta.exclude.push(api.id)
     for (const api of methods) {
+      if (local && api.req) {
+        if (!summaries[api.req]) summaries[api.req] = english[8][api.req] || english[9][api.req]
+        const name = api.req.replace(/Request$/, 'Response')
+        // Keep response overrides separate from request type lookup.
+        const fields = local.graph[name + '_body'] || local.graph[name]
+        if (fields && JSON.stringify(fields) !== JSON.stringify(baseOutputs[api.req])) {
+          if (!delta.outputs) delta.outputs = {}
+          delta.outputs[api.req] = fields
+        }
+        if (!keep[api.req] && local.graph[api.req]) delta.fields[api.req] = local.graph[api.req]
+      }
       const latest = byId[api.id]
       if (!latest) {
         delta.extra.push(api)
@@ -196,6 +239,6 @@ for (const v of [6, 7, 8, 9]) {
   }
   fs.writeFileSync(
     'app/docs/' + v + '.json',
-    JSON.stringify({ version, apis, graph: keep, enums, index }),
+    JSON.stringify({ version, apis, graph: keep, enums, index, summaries, outputs: baseOutputs }),
   )
 }

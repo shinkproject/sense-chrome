@@ -21,7 +21,13 @@
     busy = false,
     language = 'rest',
     editing
+  const folding = {
+    gutters: ['CodeMirror-linenumbers', 'CodeMirror-foldgutter'],
+    foldGutter: true,
+    foldOptions: { rangeFinder: CodeMirror.fold.brace, widget: ' ⋯ ' },
+  }
   const cm = CodeMirror($('edit'), {
+    ...folding,
     value: sample,
     mode: { name: 'javascript', json: true },
     lineNumbers: true,
@@ -33,7 +39,7 @@
     extraKeys: {
       'Ctrl-Enter': run,
       'Cmd-Enter': run,
-      'Ctrl-Space': complete,
+      'Alt-L': (editor) => editor.foldCode(editor.getCursor()),
       'Ctrl-I': format,
       'Cmd-I': format,
       Tab: (editor) => editor.execCommand('indentMore'),
@@ -61,18 +67,29 @@
     return Sense.request(cm.getValue().split('\n'), cm.getCursor().line)
   }
   function snapshot() {
-    const d = drafts.get(profile) || { rest: sample, esql: 'ROW message = "你好，Sense"\n| LIMIT 10' }
-    d[language] = cm.getValue()
+    const d = drafts.get(profile) || {}
+    d[language] = cm.getDoc()
     drafts.set(profile, d)
   }
-  function mode(next) {
-    snapshot()
+  function mode(next, switching = false) {
+    if (!switching) {
+      if (next === language) return
+      stop()
+      reset()
+      snapshot()
+    }
     language = next
-    cm.setOption('mode', language === 'rest' ? { name: 'javascript', json: true } : null)
-    cm.setValue(drafts.get(profile)[next])
-    cm.clearHistory()
+    const docs = drafts.get(profile) || {}
+    if (!docs[next])
+      docs[next] = new CodeMirror.Doc(
+        next === 'rest' ? sample : 'ROW message = "你好，Sense"\n| LIMIT 10',
+        next === 'rest' ? { name: 'javascript', json: true } : null,
+      )
+    drafts.set(profile, docs)
+    if (cm.getDoc() !== docs[next]) cm.swapDoc(docs[next])
+    runs.sync()
     for (const id of ['rest', 'esql']) $(id).classList.toggle('active', next === id)
-    $('format').disabled = next === 'esql'
+    $('format').disabled = $('template').disabled = next === 'esql'
     describe()
   }
   $('rest').onclick = () => mode('rest')
@@ -88,9 +105,7 @@
     saveLocal('profiles', profiles)
     saveLocal('index', profiles.indexOf(p))
     $('endpoint').textContent = p.url + ' · ' + (p.auth === 'none' ? '无认证' : p.auth)
-    cm.setValue((drafts.get(p) || {}).rest || sample)
-    language = 'rest'
-    mode('rest')
+    mode('rest', true)
     message('')
     loadDocs()
   }
@@ -98,6 +113,7 @@
   async function loadDocs() {
     const ticket = ++generation
     reference = null
+    if ($('manualDialog').open) $('manualDialog').close()
     const version = profile.version
     doc(null)
     $('version').textContent = 'ES ' + version + (verified.has(profile) ? ' · 已连接' : ' · 离线参考')
@@ -118,6 +134,7 @@
       const delta = key ? await (await fetch('app/docs/' + key + '.json')).json() : null
       if (ticket !== generation) return
       reference = Reference(data, version, delta)
+      if ($('manualDialog').open) lookup()
       describe()
     } catch (e) {
       message('离线参考加载失败，请检查安装包', true)
@@ -149,6 +166,7 @@
   $('create').onclick = () => edit(null)
   $('remove').onclick = () => {
     if (confirm('删除该连接和它的临时草稿？')) {
+      runs.discard(drafts.get(editing))
       profiles.splice(profiles.indexOf(editing), 1)
       $('profile').close()
       select(profiles[0])
@@ -177,8 +195,17 @@
       if (profiles.some((x) => x !== editing && x.name === p.name)) throw Error('请使用不同的集群名称')
       if (editing) {
         snapshot()
+        runs.discard(drafts.get(editing))
         profiles[profiles.indexOf(editing)] = p
-        if (editing.url === url && drafts.has(editing)) drafts.set(p, drafts.get(editing))
+        if (editing.url === url && drafts.has(editing)) {
+          const copy = {}
+          for (const [lang, doc] of Object.entries(drafts.get(editing)))
+            copy[lang] = new CodeMirror.Doc(
+              doc.getValue(),
+              lang === 'rest' ? { name: 'javascript', json: true } : null,
+            )
+          drafts.set(p, copy)
+        }
       } else profiles.push(p)
       if (auth !== 'none') secrets.set(p, secret)
       $('profile').close()
@@ -193,6 +220,7 @@
     if (controller) controller.abort()
     controller = null
     busy = false
+    runs.stop()
     $('run').textContent = '▶　运行  Ctrl ↵'
     $('connect').disabled = false
   }
@@ -259,6 +287,7 @@
           ? cm.getValue().split('\n').slice(r.first, r.last).join('\n')
           : cm.getValue()
       const submittedMode = language
+      const ticket = probe ? null : runs.start()
       const ac = new AbortController()
       controller = ac
       busy = true
@@ -287,10 +316,6 @@
         const text = await read(res, 64 * 1024 * 1024)
         if (controller !== ac) return
         const ms = Math.round(performance.now() - start)
-        response = text
-        $('status').className = res.ok ? '' : 'error'
-        $('status').textContent =
-          res.status + ' · ' + ms + ' ms · ' + text.length.toLocaleString() + ' 字符'
         const input = submitted
         if (input.length <= 32768) {
           const h = history.get(profile) || []
@@ -300,7 +325,14 @@
           )
         }
         message(r.method === 'GET' && r.body ? '含请求体的 GET 已通过 POST 发送' : '')
-        view(submittedMode === 'esql' && res.ok ? 'grid' : 'json')
+        runs.finish(ticket, {
+          text,
+          status: res.status,
+          ok: res.ok,
+          ms,
+          finished: Date.now(),
+          language: submittedMode,
+        })
       } catch (err) {
         if (ac === controller) {
           message(ac.signal.aborted ? '请求超时' : err.message, true)
@@ -348,7 +380,78 @@
     tab = 'json'
   const raw = $('raw'),
     grid = document.querySelector('table')
+
+  let viewer = null
+  function resultDoc(pos) {
+    const line = viewer.getLine(pos.line) || ''
+    const m = line.match(/^\s*"((?:[^"\\]|\\.)+)"\s*:/)
+    const key = m ? m[1] : '响应结构'
+    const note = Guide.help(
+      key,
+      key === 'total' && /^\s{4}"total"/.test(line) && viewer.getLine(pos.line - 1).includes('"hits"')
+        ? ['hits']
+        : [],
+      true,
+    )
+    $('resultKey').textContent = key
+    $('resultHint').textContent =
+      note ||
+      (m
+        ? '返回字段，值由当前请求、索引映射或聚合名称决定。'
+        : '点击行号旁的箭头折叠对象或数组，悬停字段查看说明。')
+  }
+  function tree(value) {
+    const show = value !== null
+    for (const id of ['tree', 'explain', 'collapse', 'expand']) $(id).hidden = !show
+    if (!show) {
+      if (viewer) {
+        viewer.setValue('')
+        viewer.clearHistory()
+      }
+      return
+    }
+    if (!viewer) {
+      viewer = CodeMirror($('tree'), {
+        ...folding,
+        mode: { name: 'javascript', json: true },
+        readOnly: true,
+        lineNumbers: true,
+        lineWrapping: true,
+        undoDepth: 0,
+      })
+      viewer.on('cursorActivity', () => resultDoc(viewer.getCursor()))
+      $('tree').onmousemove = (e) =>
+        resultDoc(viewer.coordsChar({ left: e.clientX, top: e.clientY }, 'window'))
+      $('collapse').onclick = () => viewer.foldCode({ line: 0, ch: 0 }, null, 'fold')
+      $('expand').onclick = () =>
+        viewer
+          .getAllMarks()
+          .filter((m) => m.__isFold)
+          .forEach((m) => m.clear())
+    }
+    viewer.setValue(value)
+    viewer.clearHistory()
+    viewer.refresh()
+    resultDoc({ line: 0 })
+  }
+  function display(record, cached) {
+    reset()
+    response = record.text
+    $('status').className = record.ok ? '' : 'error'
+    $('status').textContent =
+      (cached ? '缓存 · ' : '') + record.status + ' · ' + record.ms + ' ms · ' + record.stamp
+    $('status').title = response.length.toLocaleString() + ' 字符'
+    view(
+      record.language === 'esql' && record.ok
+        ? 'grid'
+        : response.length < 65536 && /^\s*[\[{]/.test(response)
+          ? 'pretty'
+          : 'json',
+    )
+  }
   function reset() {
+    runs.hide()
+    tree(null)
     response = null
     table = null
     page = 0
@@ -357,13 +460,14 @@
     grid.textContent = ''
     raw.hidden = grid.hidden = true
     $('empty').hidden = false
+    $('status').title = ''
     $('status').textContent = '尚无响应'
     $('status').className = ''
     $('page').textContent = ''
     $('next').disabled = $('prev').disabled = true
     for (const id of ['json', 'pretty', 'grid']) $(id).classList.toggle('active', id === 'json')
   }
-  $('clear').onclick = reset
+  $('clear').onclick = () => runs.clear()
   function parsed() {
     if (response.length > 8 * 1024 * 1024)
       throw Error('表格与分隔符导出限 8M 字符，请缩小查询或导出原文')
@@ -383,7 +487,8 @@
       for (const k of ['json', 'pretty', 'grid']) $(k).classList.toggle('active', id === k)
       $('empty').hidden = true
       grid.hidden = id !== 'grid'
-      raw.hidden = !grid.hidden
+      raw.hidden = !grid.hidden || id === 'pretty'
+      if (id !== 'pretty') tree(null)
       raw.textContent = ''
       grid.textContent = ''
       $('result').scrollTop = 0
@@ -405,9 +510,13 @@
           })
         }
         if (!rows.length) body.insertRow().insertCell().textContent = '0 条记录'
+      } else if (id === 'pretty') {
+        table = null
+        pages = 1
+        tree(Sense.pretty(response))
       } else {
         table = null
-        const data = id === 'pretty' ? Sense.pretty(response) : response
+        const data = response
         const size = 65536
         pages = Math.max(1, Math.ceil(data.length / size))
         function boundary(i) {
@@ -459,8 +568,119 @@
       if (tab !== 'grid') table = null
     }
   }
+  function directory(q) {
+    const root = $('directory')
+    root.textContent = ''
+    const all = reference.commandsFor(q)
+    if (!all.length) return
+    const el = (parent, tag, text) => {
+      const node = document.createElement(tag)
+      node.textContent = text
+      parent.appendChild(node)
+      return node
+    }
+    el(root, 'h3', 'REST 命令 · ' + all.length)
+    const more = el(root, 'button', '更多命令')
+    let i = 0
+    function describeFields(parent, label, fields, depth = 0) {
+      if (!fields.length) return
+      const section = el(parent, 'details', '')
+      el(section, 'summary', label + ' · ' + fields.length)
+      section.ontoggle = () => {
+        if (!section.open || section.children.length > 1) return
+        for (const field of fields) {
+          const line = el(section, 'div', '')
+          el(line, 'b', field.key + ' · ' + field.type)
+          if (field.info) el(line, 'p', field.info)
+          if (depth < 7) describeFields(line, '子字段', reference.children(field.type), depth + 1)
+        }
+      }
+    }
+    function next() {
+      for (const item of all.slice(i, i + 15)) {
+        const { api, paths } = item
+        const group = document.createElement('details')
+        root.insertBefore(group, more)
+        el(group, 'summary', api.id + ' · ' + api.methods.join('/') + ' ' + paths[0])
+        group.ontoggle = () => {
+          if (!group.open || group.children.length > 1) return
+          el(group, 'p', reference.summary(api))
+          el(group, 'pre', paths.map((p) => api.methods.join(' / ') + ' ' + p).join('\n'))
+          const d = reference.describe(api)
+          const changes = reference.changes(api.id)
+          if (changes.length) {
+            const section = el(group, 'details', '')
+            el(section, 'summary', '小版本差异 · ' + changes.length + ' 项')
+            el(
+              section,
+              'pre',
+              changes.map((x) => x.key + '  ' + x.info).join('\n') +
+                '\n? 表示 URL 参数，: 表示请求体。快照未收录不等于服务端不支持。',
+            )
+          }
+          describeFields(group, '路径参数', d.path)
+          describeFields(group, 'URL 参数', d.query)
+          describeFields(group, '请求体', d.body)
+          describeFields(group, '响应字段', d.response)
+          for (const [title, fields] of [
+            ['请求', d.body],
+            ['响应', d.response],
+          ]) {
+            if (fields.length) {
+              el(group, 'small', title + '结构 · 尖括号表示类型，字段不一定同时出现')
+              el(
+                group,
+                'pre',
+                JSON.stringify(
+                  Object.fromEntries(fields.map((x) => [x.key, '<' + x.type + '>'])),
+                  null,
+                  2,
+                ),
+              )
+            } else el(group, 'small', title + '未提供固定对象结构。 ')
+          }
+        }
+        group.open = all.length === 1 || api.id === q
+      }
+      i += 15
+      more.hidden = i >= all.length
+    }
+    more.onclick = next
+    next()
+  }
   function lookup() {
-    const list = reference.search($('lookup').value)
+    const q = $('lookup').value.trim().toLowerCase()
+    const list = reference.search(q)
+    const scope = $('scope')
+    const warning = reference.caution(q, q === 'interval' ? ['date_histogram'] : [], 'search')
+    scope.textContent = [reference.badge, warning, ...reference.compare(q)].filter(Boolean).join('\n')
+    scope.classList.toggle('warning', !reference.matched || !!warning)
+    $('manualDialog').querySelector('h2').textContent = 'ES ' + profile.version[0] + '.x 离线手册'
+    directory(q)
+    $('recipes').textContent = ''
+    for (const id of Guide.ids) {
+      const g = Guide.guide(id, profile.version)
+      if (!g || (q && !JSON.stringify(g).toLowerCase().includes(q) && !id.includes(q))) continue
+      const group = document.createElement('details'),
+        title = document.createElement('summary'),
+        lead = document.createElement('p')
+      title.textContent = g.title + ' · 请求与响应'
+      lead.textContent = g.intro
+      group.append(title, lead)
+      group.open =
+        !!q && (id === q || g.title.toLowerCase().endsWith(q) || !$('recipes').children.length)
+      for (const [body, out] of [
+        [g.body, false],
+        [g.response, true],
+      ]) {
+        const label = document.createElement('b'),
+          code = document.createElement('pre')
+        label.textContent = out ? '响应示例 · 字段说明' : '请求正文 · 参数设置'
+        code.textContent = Guide.annotated(body, out)
+        group.append(label, code)
+      }
+      $('recipes').appendChild(group)
+    }
     $('count').textContent =
       'Elastic JS ' +
       reference.version +
@@ -478,18 +698,33 @@
       type.textContent = item.owner + ' · ' + item.type
       note.textContent = item.note
       line.append(title, type, note)
+      const values = Guide.example(item, profile.version)
+      if (values) {
+        const details = document.createElement('details'),
+          summary = document.createElement('summary'),
+          example = document.createElement('pre')
+        summary.textContent = 'JSON 写法 · 结构示意'
+        example.textContent = JSON.stringify(values, null, 2)
+        details.append(summary, example)
+        line.appendChild(details)
+      }
       $('matches').appendChild(line)
     }
   }
   $('docs').onclick = () => {
     if (!reference) return
     $('manualDialog').showModal()
+    $('lookup').value = (lastDoc && lastDoc.key) || ''
     lookup()
     $('lookup').focus()
+    $('lookup').select()
   }
   $('done').onclick = () => $('manualDialog').close()
   $('manualDialog').onclose = () => {
+    $('scope').textContent = ''
+    $('directory').textContent = ''
     $('matches').textContent = ''
+    $('recipes').textContent = ''
   }
   let debounce
   $('lookup').oninput = () => {
@@ -560,10 +795,14 @@
   function doc(item) {
     lastDoc = item
     $('term').textContent = item ? item.key : '离线参考'
-    $('source').textContent = reference ? 'Elastic JS ' + reference.version : ''
+    $('source').textContent = reference ? reference.badge + ' · Elastic JS ' + reference.version : ''
+    $('source').classList.toggle('warning', !!reference && !reference.matched)
     $('note').textContent = item
       ? item.info + (item.type && item.info.indexOf(item.type) < 0 ? '\n' + item.type : '')
-      : '将光标移到参数上查看说明。Ctrl + Space 打开补全，Tab 或 Enter 选中。输入 // 可补全注释。'
+      : '光标移到参数上看用法。点击补全或使用旁边的快捷键。输入 {} 或在空括号中按 Enter 插入模板。'
+    const example = item && item.sample
+    $('syntax').hidden = !example
+    $('syntax').textContent = example || ''
     $('comment').disabled = !item
   }
   function info(pos) {
@@ -586,7 +825,24 @@
       }
     }
     const stack = Sense.context((r.ndjson ? [] : before).concat(header ? '' : prefix).join('\n'))
-    return { items: reference.entries(r, stack, params), header, params, r }
+    return { items: reference.entries(r, stack, params), header, params, r, stack }
+  }
+  function enrich(item, a) {
+    if (!a.r || (a.header && !a.params)) return item
+    const hint = Guide.help(item.key, a.stack)
+    const ex = Guide.example(item, profile.version)
+    if (item.key === 'index' && ['source', 'dest'].includes(a.stack[0]))
+      ex.index = a.stack[0] === 'source' ? 'source-index' : 'target-index'
+    if (item.key === 'size' && a.stack[0] === 'source') ex.size = 1000
+    return {
+      ...item,
+      info: hint && !item.info.includes(hint) ? hint + ' ' + item.info : item.info,
+      sample: a.params
+        ? '?' + item.key + '=' + String(item.type === 'boolean' ? true : item.values[0] || '…')
+        : ex
+          ? JSON.stringify(ex, null, 2)
+          : '',
+    }
   }
   function describe(pos) {
     if (!reference) return
@@ -598,13 +854,30 @@
         line.slice(0, pos.ch).match(/[\w.]*$/)[0] + line.slice(pos.ch).match(/^[\w.]*/)[0] ||
         (line.match(/"([^"]+)"\s*:/) || [])[1]
       const item = a.items.find((x) => x.key === key)
-      if (item) return doc(item)
+      if (!item && a.r) {
+        const api = reference.find(a.r)
+        const warning = reference.caution(a.header && !a.params ? a.r.path : key, a.stack, api && api.id)
+        const diff = api && !a.stack.length && reference.difference(api.id, (a.params ? '?' : ':') + key)
+        if (warning || diff) return doc({ key, info: [warning, diff].filter(Boolean).join(' ') })
+      }
+      if (item) return doc(enrich(item, a))
+      if (a.stack && a.stack[a.stack.length - 1] === 'range' && key) {
+        return doc({
+          key,
+          info: '这里填写实际索引字段名。数值字段用数字，日期字段可用日期数学表达式。',
+          sample: JSON.stringify({ [key]: { gte: 100, lt: 500 } }, null, 2),
+        })
+      }
       if (a.header) {
         const api = reference.find(a.r)
         if (api)
           return doc({
             key: api.id,
-            info: api.methods.join(' / ') + '  ' + api.paths.join('  ·  '),
+            sample: Guide.guide(api.id, profile.version)
+              ? JSON.stringify(Guide.guide(api.id, profile.version).body, null, 2)
+              : '',
+            info:
+              reference.summary(api) + ' ' + api.methods.join(' / ') + '  ' + api.paths.join('  ·  '),
             type: api.req,
           })
       }
@@ -655,7 +928,7 @@
         if (!head) return
         a = { items: [], header: true }
       }
-      items = a.items
+      items = a.items.map((item) => enrich(item, a))
       const value = pre.match(/"([^"]+)"\s*:\s*"?[\w.]*$/)
       if (value && !comment && language === 'rest') {
         const field = items.find((x) => x.key === value[1])
@@ -715,6 +988,8 @@
     return result
   }
   function complete() {
+    if (composing) return
+    clearTimeout(timer)
     cm.showHint({ hint: hints, completeSingle: false, closeCharacters: /[\s()[\]{};>,]/ })
   }
   let timer,
@@ -746,5 +1021,139 @@
     clearTimeout(hover)
     if (!cm.state.completionActive) describe()
   }
+
+  function fillTemplate(manual) {
+    if (
+      !reference ||
+      language !== 'rest' ||
+      composing ||
+      cm.somethingSelected() ||
+      cm.listSelections().length !== 1
+    )
+      return false
+    const pos = cm.getCursor(),
+      text = cm.getValue(),
+      at = cm.indexFromPos(pos)
+    let req
+    try {
+      req = current()
+    } catch (e) {
+      return false
+    }
+    if (req.ndjson) return false
+    const api = reference.find(req)
+    if (!api) return false
+    let start = at,
+      end = at
+    if (text[at] === '{') end++
+    else if (text[at - 1] === '}') start--
+    while (start > 0 && /\s/.test(text[start - 1])) start--
+    while (end < text.length && /\s/.test(text[end])) end++
+    if (text[at] === '{') start = at
+    else start--
+    if (text[at - 1] === '}') end = at - 1
+    if (manual && !/^\{\s*\}$/.test(text.slice(start, end + 1)) && /^\{\s*\}$/.test(req.body)) {
+      const first = cm.indexFromPos({ line: req.first + 1, ch: 0 })
+      const found = /^\s*(\{\s*\})\s*$/.exec(
+        cm.getRange(
+          { line: req.first + 1, ch: 0 },
+          { line: req.last - 1, ch: cm.getLine(req.last - 1).length },
+        ),
+      )
+      if (found) {
+        start = first + found[0].indexOf('{')
+        end = start + found[1].length - 1
+      }
+    }
+    if (manual) {
+      const line = cm.getLine(pos.line)
+      const m = /"[^"]+"\s*:\s*\{/.exec(line)
+      if (m && pos.ch <= m.index + m[0].length && pos.ch >= m.index) {
+        const open = cm.indexFromPos({ line: pos.line, ch: m.index + m[0].length - 1 })
+        const empty = /^\{\s*\}/.exec(text.slice(open))
+        if (empty) {
+          start = open
+          end = open + empty[0].length - 1
+        }
+      }
+    }
+    if (start < 0 || !/^\{\s*\}$/.test(text.slice(start, end + 1))) return false
+    const from = cm.posFromIndex(start),
+      to = cm.posFromIndex(end + 1)
+    if (from.line <= req.first || to.line >= req.last) return false
+    if (/comment|string/.test(cm.getTokenTypeAt({ line: from.line, ch: from.ch + 1 }) || ''))
+      return false
+    const before = cm.getRange({ line: req.first + 1, ch: 0 }, from)
+    const stack = Sense.context(before + '{')
+    if (!stack.length && !/^\{\s*\}$/.test(req.body)) return false
+    const entries = stack.length
+      ? reference.entries(req, stack.slice(0, -1))
+      : reference.bodyEntries(req)
+    let value = Guide.template(api.id, stack, profile.version, entries)
+    if (!value) return false
+    const indent = cm.getLine(from.line).match(/^\s*/)[0]
+    value = value.replace(/\n/g, '\n' + indent)
+    clearTimeout(timer)
+    cm.closeHint()
+    cm.getDoc().changeGeneration(true)
+    cm.replaceRange(value, from, to, 'template')
+    const offset = value.indexOf(api.id === 'reindex' ? 'source-index' : 'price')
+    if (offset >= 0)
+      cm.setSelection(
+        cm.posFromIndex(start + offset),
+        cm.posFromIndex(start + offset + (api.id === 'reindex' ? 12 : 5)),
+      )
+    else cm.setCursor({ line: from.line + 1, ch: indent.length + 2 })
+    cm.getDoc().changeGeneration(true)
+    message('已插入模板，Ctrl + Z 可还原为空对象')
+    return true
+  }
+  $('template').onclick = () => {
+    cm.focus()
+    if (!fillTemplate(true)) message('请将光标放在支持模板的空对象中，已有内容不会被覆盖。')
+  }
+  function pair() {
+    const pos = cm.getCursor()
+    if (!/^\s*\}/.test(cm.getLine(pos.line).slice(pos.ch))) return CodeMirror.Pass
+    return fillTemplate(false) ? undefined : CodeMirror.Pass
+  }
+  cm.addKeyMap({ "'}'": pair, Enter: pair })
+  cm.on('changes', (editor, changes) => {
+    const last = changes[changes.length - 1]
+    if (
+      !composing &&
+      last &&
+      ['paste', '+input'].includes(last.origin) &&
+      last.text.join('\n').trim().endsWith('{}')
+    ) {
+      const at = cm.indexFromPos(cm.getCursor())
+      if (cm.getValue().slice(at - 2, at) === '{}') fillTemplate(false)
+    }
+  })
+  let completionMap = {}
+  function setShortcut() {
+    cm.removeKeyMap(completionMap)
+    const key = $('shortcut').value
+    completionMap = key === 'none' ? {} : { [key]: complete }
+    cm.addKeyMap(completionMap)
+    localStorage.setItem('sense.shortcut', key)
+    $('complete').title = '手动补全' + (key === 'none' ? '' : ' · ' + key)
+  }
+  $('shortcut').value = localStorage.getItem('sense.shortcut') || 'F2'
+  $('shortcut').onchange = setShortcut
+  setShortcut()
+  $('complete').onclick = () => {
+    cm.focus()
+    complete()
+  }
+  const runs = StatementRuns.attach(cm, {
+    message,
+    reset,
+    display,
+    run,
+    cancel: run,
+    busy: () => busy,
+    esql: () => language === 'esql',
+  })
   select(profile)
 })()

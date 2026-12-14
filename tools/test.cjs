@@ -150,6 +150,35 @@ test('All shipped minor corrections preserve nested queries and buckets', () => 
     assert.ok(c.find({ method: 'GET', path: '/_cluster/health' }))
   }
 })
+const Guide = require('../app/guide')
+test('Annotated recipes yield valid JSON without comments for every supported major', () => {
+  for (const version of ['6.8', '7.17', '8.19', '9.0']) {
+    for (const id of Guide.ids) {
+      const entry = Guide.guide(id, version)
+      if (!entry) continue
+      assert.deepEqual(JSON.parse(S.strip(Guide.template(id, [], version))), entry.body)
+      assert.deepEqual(JSON.parse(S.strip(Guide.annotated(entry.response, true))), entry.response)
+    }
+    const r = JSON.parse(S.strip(Guide.template('reindex', [], version)))
+    assert.equal(r.dest.op_type, 'create')
+    assert.notEqual(r.source.index, r.dest.index)
+    assert.equal(version === '6.8' ? r.size : r.max_docs, 100)
+  }
+})
+test('Templates respect the DSL context and use safe fallbacks', () => {
+  const c = ref(require('../app/docs/8.json'), '8.19')
+  const req = { method: 'GET', path: '/_search' }
+  const fields = c.entries(req, ['query'])
+  const example = Guide.template('search', ['query', 'range'], '8.19', fields)
+  assert.deepEqual(JSON.parse(S.strip(example)), { price: { gte: 100, lt: 500 } })
+  assert.equal(Guide.template('search', ['query', 'match_all'], '8.19', fields), '')
+  assert.equal(
+    Guide.template('search', ['aggs', 'x', 'range'], '8.19', c.entries(req, ['aggs', 'x'])),
+    '',
+  )
+  assert.match(Guide.help('created', [], true), /新建/)
+  assert.match(Guide.help('index', ['dest']), /目标/)
+})
 test('Both installable archives, hash and file list', async () => {
   const zip = require('jszip'),
     sums = fs.readFileSync('dist/SHA256SUMS', 'utf8')
@@ -170,4 +199,75 @@ test('Both installable archives, hash and file list', async () => {
         assert.deepEqual(await z.file(path).async('nodebuffer'), fs.readFileSync(path))
       }
   }
+})
+test('Every bundled REST endpoint has a directory entry and path hints', () => {
+  let total = 0,
+    count = 0
+  for (const ver of ['6.8', '7.17', '8.19', '9.6', ...Object.keys(require('./clients.json'))]) {
+    const db = JSON.parse(fs.readFileSync('app/docs/' + ver[0] + '.json'))
+    const delta = db.index[ver.split('.')[1]] ? require('../app/docs/' + ver + '.json') : null
+    const c = ref(db, ver + '.0', delta),
+      items = c.commandsFor()
+    const hints = {}
+    assert.equal(
+      items.length,
+      db.apis.filter((x) => !x.id.startsWith('esql.') || S.esql(ver)).length,
+      ver,
+    )
+    for (const { api, paths } of items) {
+      const doc = c.describe(api)
+      assert.ok(doc.query.some((x) => x.key === 'pretty'))
+      assert.notEqual(c.summary(api), api.id, ver + ' ' + api.id)
+      for (const method of api.methods) {
+        if (!hints[method]) hints[method] = new Set(c.paths(method, '').map((x) => x.key))
+        for (const path of paths) assert.ok(hints[method].has(path), ver + ' ' + method + ' ' + path)
+      }
+      total++
+    }
+    count++
+  }
+  console.log(count + ' versions ' + total + ' entries')
+})
+test('Minor model differences, fallbacks and major-specific DSL warnings', () => {
+  function model(ver, key = ver) {
+    const db = JSON.parse(fs.readFileSync('app/docs/' + ver[0] + '.json'))
+    return ref(db, ver, db.index[key.split('.')[1]] ? require('../app/docs/' + key + '.json') : null)
+  }
+  const r = { method: 'GET', path: '/_search' }
+  const before = model('8.13'),
+    after = model('8.14')
+  assert.match(before.compare('retriever').join(' '), /search :retriever · 当前未收录/)
+  assert.match(after.compare('retriever').join(' '), /search :retriever · 当前收录/)
+  assert.ok(!before.entries(r, []).some((x) => x.key === 'retriever'))
+  assert.ok(after.entries(r, []).some((x) => x.key === 'retriever' && x.info.includes('8.14')))
+  assert.match(model('8.3', '8.2').badge, /不同.*8.2/)
+  assert.match(model('6.5', '6.7').badge, /不同.*6.7/)
+  assert.match(model('9.10').badge, /不同.*9.6/)
+  assert.ok(
+    !model('8.10')
+      .paths('POST', '/_query')
+      .some((x) => x.key === '/_query'),
+  )
+  assert.ok(
+    model('8.11')
+      .paths('POST', '/_query')
+      .some((x) => x.key === '/_query' && x.info.includes('预览')),
+  )
+  assert.ok(
+    !model('7.10')
+      .entries(r, [])
+      .some((x) => x.key === 'runtime_mappings'),
+  )
+  assert.ok(
+    model('7.11')
+      .entries(r, [])
+      .some((x) => x.key === 'runtime_mappings'),
+  )
+  const nine = model('9.0')
+  assert.ok(!nine.entries(r, ['query', 'range', 'price']).some((x) => x.key === 'from'))
+  assert.match(nine.caution('from', ['query', 'range', 'price']), /gte/)
+  assert.equal(nine.caution('from', []), '')
+  assert.ok(nine.entries(r, []).some((x) => x.key === 'from'))
+  assert.match(nine.caution('interval', ['aggs', 't', 'date_histogram']), /fixed_interval/)
+  assert.equal(nine.caution('interval', ['aggs', 't', 'histogram']), '')
 })

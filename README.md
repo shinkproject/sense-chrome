@@ -1,15 +1,29 @@
 # Sense · 离线 Elasticsearch 工作台
 
-**0.2.0-beta.1** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
+**0.2.0-beta.3** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
 
 请先阅读[预发布说明及验收记录](BETA.md)。此版本用于测试，建议先使用只读账号。
+
+## 语句执行与回看
+
+请求行右侧的 ▶ 只执行这一块，转动时可点按取消。执行完成后显示本地完成时间 `HH:mm:ss.SSS`，右侧另列 HTTP 状态和毫秒耗时。点击带时间的图标可回看成功或错误响应，不产生网络请求。点击结果工具栏的行号定位到原语句。需要真正重发时用运行按钮或 Ctrl+Enter。
+
+修改请求行或正文后，旧结果隐藏。用 Ctrl+Z 撤销至执行时的原文，或点回退箭头一次恢复整块。重新提交会立即淘汰该块旧结果，之后即使取消或失败，也无法撤销找回旧响应。REST 按请求块区分，ES|QL 按整个编辑区区分。
+
+缓存仅在当前页面内存，按连接及编辑模式隔离。各区合计最多 40 条、约 3200 万 UTF-16 码元，按最近查看淘汰，单条超限时只保留这一条。关闭页面、编辑或删除连接会丢弃相应缓存。“清缓存”清除当前连接和模式的缓存，历史与收藏单独管理。
+
+## 版本提示
+
+离线手册按大版本切换。小版本一致指主、次版本与客户端快照一致，不保证补丁、权限和插件相同。手册搜 `retriever`、`runtime_mappings` 或 `/_query`，可见当前收录情况和同大版本的差异。展开命令下的“小版本差异”查看路径、URL 参数和请求体字段。版本范围仅表示本地参考的收录情况。没有匹配快照时会标出实际使用的版本。补全列表以当前参考为准，未核对小版本的 ES|QL 扩展命令仅供手册检索。
+
+重点核对了[映射类型](https://www.elastic.co/docs/manage-data/data-store/mapping/removal-of-mapping-types)、[7.11 运行时字段](https://www.elastic.co/blog/introducing-elasticsearch-runtime-fields)、[8.0 日期直方图](https://www.elastic.co/guide/en/elasticsearch/reference/8.19/migrating-8.0.html)、[8.11 ES|QL](https://www.elastic.co/docs/api/elasticsearch/v8/operation/operation-esql-query)、[8.14 检索器](https://www.elastic.co/blog/whats-new-elasticsearch-platform-8-14-0/) 与 [9.0 范围边界](https://www.elastic.co/guide/en/elastic-stack/9.0/release-notes-elasticsearch-9.0.0.html)。这些链接供维护者追溯，扩展运行时不会请求它们。
 
 ## 选择安装包
 
 | 浏览器 | 文件 | 说明 |
 | --- | --- | --- |
-| Chrome 79 至 108 | `sense-0.2.0-beta.1-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
-| Chrome 109 及更新版 | `sense-0.2.0-beta.1-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
+| Chrome 79 至 108 | `sense-0.2.0-beta.3-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
+| Chrome 109 及更新版 | `sense-0.2.0-beta.3-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
 
 1. 在联网的准备机上取得 ZIP 和 SHA256SUMS。Windows 可用 `Get-FileHash 文件名.zip -Algorithm SHA256` 比对。
 2. 将对应 ZIP 拷到目标机并解压到固定目录。不要同时启用两个版本。
@@ -39,7 +53,10 @@ GET /products/_search
 ```
 
 - **Ctrl / Cmd + Enter** 执行，运行中再次点击可取消浏览器请求。取消不保证服务端任务终止。
-- **Ctrl + Space** 打开补全。方向键选择，Enter 或 Tab 接受，Esc 关闭。中文输入法占用快捷键时可使用自动提示。
+- **F2** 或“补全”打开候选列表，方向键选择，Enter 或 Tab 接受，Esc 关闭。按钮旁可以改键或关闭手动快捷键，选项保存在本机。
+- 在请求行下输入 `{}` 或在空括号中按 Enter，自动填入带中文注释的常用参数。已有空对象可点“填模板”。Ctrl + Z 撤回展开。不会自动执行请求。模板只用于 REST，批量 NDJSON 不自动填充。部分接口只给出注释中的参数结构，需自行调整类型、逗号和取值。
+- **折叠** 点击请求区或 JSON 响应区行号旁的三角。请求区也可以按 Alt + L。小型 JSON 响应默认显示可折叠结构，较大响应优先保留分页原文。悬停响应字段可查看常用字段的解释。
+- 在离线手册搜索 `_reindex`、`range`，查看请求和响应示例。示例仅说明结构，不代表当前集群中的数据。重建前替换 source.index、dest.index，核对目标映射、op_type 和数量限制。
 - **Ctrl / Cmd + I** 格式化当前 JSON。NDJSON 保持原换行。
 - **离线手册** 可搜索路径、字段名、类型和说明。移动光标或悬停查看下方说明，点击“＋ 注释”插入说明。输入 `// qu` 后可补全注释。
 - **历史与收藏** 按集群浏览。每个连接临时保留最近 20 个不超过 32,768 字符的请求。收藏会把编辑区内容保存在本机，不要收藏敏感请求。

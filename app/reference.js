@@ -39,6 +39,90 @@ const Reference = (function () {
     MAX: '最大值',
     MIN: '最小值',
   }
+  const legacy = {
+    'indices.exists_type': '检查索引中是否存在指定映射类型。',
+    'indices.flush_synced': '对分片执行同步刷新。',
+    'indices.freeze': '冻结索引，减少非活跃索引的资源占用。',
+    'indices.get_upgrade': '检查索引段的升级状态。',
+    'indices.upgrade': '升级旧格式的索引段。',
+    'migration.get_assistance': '检查升级前需要处理的兼容性问题。',
+    'migration.upgrade': '执行迁移升级。',
+    'ml.find_file_structure': '根据文件样本推断分隔符、列及字段类型。',
+    'watcher.restart': '重新启动 Watcher 服务。',
+    'fleet.msearch': '批量执行 Fleet 搜索。',
+    'fleet.search': '执行 Fleet 搜索。',
+    'indices.field_usage_stats': '读取字段使用统计。',
+    'indices.modify_data_stream': '修改数据流的后备索引。',
+    'migration.get_feature_upgrade_status': '检查系统功能迁移进度。',
+    'migration.post_feature_upgrade': '启动系统功能迁移。',
+    'searchable_snapshots.repository_stats': '查看可搜索快照仓库统计。',
+    'security.query_api_keys': '按条件查找 API 密钥元数据。',
+    'security.saml_authenticate': '使用 SAML 响应进行身份验证。',
+    'security.saml_complete_logout': '完成 SAML 注销流程。',
+    'security.saml_invalidate': '处理 SAML 注销请求并使关联令牌失效。',
+    'security.saml_logout': '发起 SAML 注销。',
+    'security.saml_prepare_authentication': '生成 SAML 身份验证请求。',
+    'snapshot.repository_analyze': '分析快照仓库的读写行为。',
+    'sql.delete_async': '删除异步 SQL 查询。',
+    'sql.get_async': '读取异步 SQL 结果。',
+    'sql.get_async_status': '读取异步 SQL 状态。',
+    'data_frame.get_data_frame_transform': '查看数据转换配置。',
+    'data_frame.preview_data_frame_transform': '预览数据转换结果。',
+    scripts_painless_context: '查看 Painless 脚本的上下文。',
+    'ml.estimate_memory_usage': '估算分析所需内存。',
+    'autoscaling.get_autoscaling_decision': '查询自动扩缩容决策。',
+    'indices.get_data_streams': '获取数据流信息。',
+    'ml.infer_trained_model_deployment': '使用已部署模型执行推理。',
+    'rollup.rollup': '生成汇总索引。',
+    '_internal.health': '内部健康检查。',
+    'inference.stream_inference': '流式获取推理结果。',
+  }
+  function fallbackSummary(api) {
+    const id = api.id.replace(/^xpack\./, '')
+    if (legacy[id]) return legacy[id]
+    const [group, action] = id.split('.')
+    const verb = { get: '读取', list: '列出', put: '设置', delete: '删除', update: '更新' }[
+      (action || '').split('_')[0]
+    ]
+    const target = {
+      _internal: '期望节点配置',
+      synonyms: '同义词集合',
+      query_ruleset: '查询规则集',
+      inference: '推理模型',
+      indices: id.endsWith('stats')
+        ? '采样统计'
+        : id.endsWith('configuration')
+          ? '索引采样配置'
+          : '索引样本',
+    }[group]
+    return verb && target ? verb + target + '。' : id
+  }
+  const advanced = {
+    SHOW: '显示版本信息，例如 SHOW INFO',
+    TS: '读取时序数据',
+    PROMQL: '使用 PromQL 查询时间序列',
+    CHANGE_POINT: '检测序列中的变化点',
+    COMPLETION: '通过推理生成文本',
+    DEDUP: '按指定列去重',
+    DENSE_VECTOR: '生成稠密向量',
+    DESCRIBE: '查看列结构',
+    FILLNULL: '填充空值',
+    FORK: '分别处理多个查询分支',
+    FUSE: '合并多个分支的排名',
+    HIGHLIGHT: '突出匹配片段',
+    'LOOKUP JOIN': '按键关联查找索引，例如 LOOKUP JOIN users ON user_id',
+    METRICS_INFO: '查看指标元数据',
+    'INLINE STATS': '保留原行并附加聚合列',
+    IP_LOCATION: '解析 IP 地理信息',
+    MMR: '兼顾相关性和多样性重排',
+    REGISTERED_DOMAIN: '提取注册域名',
+    RERANK: '使用重排模型调整结果顺序',
+    SAMPLE: '抽样选择行',
+    TS_INFO: '查看时序信息',
+    TS_COLLAPSE: '合并时间序列',
+    USER_AGENT: '解析客户端标识',
+    URI_PARTS: '拆解 URI 组成部分',
+  }
   function allowed(key, ver) {
     const [m, n] = ver.split('.').map(Number)
     if (key === 'route_slice' && m === 9 && n < 6) return false
@@ -75,6 +159,15 @@ const Reference = (function () {
     return true
   }
   function catalog(db, ver, delta) {
+    const esCommands = Sense.esql(ver) ? { ...commands, SHOW: advanced.SHOW } : {}
+    const [majorVersion, minorVersion] = ver.split('.').map(Number)
+    if (majorVersion >= 9 || (majorVersion === 8 && minorVersion >= 18))
+      esCommands['LOOKUP JOIN'] = advanced['LOOKUP JOIN']
+    const extraCommands = {}
+    if (majorVersion >= 9)
+      for (const [key, info] of Object.entries(advanced)) {
+        if (!esCommands[key]) extraCommands[key] = info + '（扩展参考，需核对小版本及预览功能）'
+      }
     // Each load receives a fresh local snapshot, never a shared reference across clusters.
     if (delta) {
       const blocked = new Set(delta.exclude.concat(delta.extra.map((a) => a.id)))
@@ -89,9 +182,109 @@ const Reference = (function () {
       Object.assign(db.enums, delta.enums)
       db.version = delta.version
     }
+    // Elastic lists POST /_query from 8.11, before the JS API appeared.
+    if (majorVersion === 8 && minorVersion === 11 && !db.apis.some((a) => a.id === 'esql.query'))
+      db.apis.push({
+        id: 'esql.query',
+        req: 'EsqlQueryRequest',
+        methods: ['POST'],
+        paths: ['/_query'],
+        body: ['query'],
+        query: ['format'],
+        doc: {},
+      })
     // The generated clients retain deprecated aliases after server parsers have dropped them.
     const major = Number(ver[0])
+    const target = ver.split('.').slice(0, 2).join('.')
+    const snapshot = db.version.split('.').slice(0, 2).join('.')
+    const { versions, map: diff } = db.coverage || { versions: [], map: {} }
+    const matched = target === snapshot
+    const badge = 'ES ' + ver + ' · ' + (matched ? '小版本一致' : '小版本不同，参考 ' + snapshot)
+    function difference(id, key) {
+      const mask = diff[id] && diff[id][key]
+      if (!mask || typeof mask !== 'number') return ''
+      let groups = []
+      for (let i = 0; i < versions.length; i++) {
+        if (!(mask & (1 << i))) continue
+        const start = i
+        while (
+          mask & (1 << (i + 1)) &&
+          i + 1 < versions.length &&
+          Number(versions[i + 1].split('.')[1]) === Number(versions[i].split('.')[1]) + 1
+        )
+          i++
+        groups.push(versions[start] + (i > start ? '–' + versions[i] : ''))
+      }
+      const state = !matched
+        ? '参考版本不同'
+        : mask & (1 << versions.indexOf(target))
+          ? '当前收录'
+          : '当前未收录'
+      return state + ' · 快照 ' + groups.join('、')
+    }
+    function changes(id) {
+      return Object.keys(diff[id] || {})
+        .filter((k) => k !== '@')
+        .map((k) => ({ key: k, info: difference(id, k) }))
+    }
+    function compare(q) {
+      if (!q) return []
+      const matches = []
+      for (const [id, fields] of Object.entries(diff)) {
+        if (
+          fields['@'] &&
+          (id === q ||
+            (id === 'esql.query' && q === '/_query') ||
+            '/_' + id.split('.')[0] + '/' + id.split('.')[1] === q)
+        )
+          matches.push(id + ' · ' + difference(id, '@'))
+        for (const k of Object.keys(fields)) {
+          if (k === '@' || !(k === q || k.slice(1) === q)) continue
+          matches.push(id + ' ' + k + ' · ' + difference(id, k))
+        }
+      }
+      return matches
+    }
+    function caution(key, stack = [], id = '') {
+      if (
+        stack.includes('range') &&
+        ['from', 'to', 'include_lower', 'include_upper'].includes(key) &&
+        major >= 9
+      )
+        return 'ES 9 已移除 range 旧边界参数，请使用 gt、gte、lt、lte。'
+      if (key === 'interval' && stack.includes('date_histogram') && major >= 8)
+        return 'ES 8 起日期直方图改用 calendar_interval 或 fixed_interval。'
+      if (key === 'include_type_name' || key === 'mappings' || key === 'indices.put_mapping') {
+        if (major === 6) return 'ES 6 新建索引只支持一个映射类型。'
+        if (major === 7) return 'ES 7 默认省略映射类型层，include_type_name 仅用于迁移。'
+        return 'ES 8 起已移除映射类型，不要使用 include_type_name 或类型包装层。'
+      }
+      if (major === 7 && key === 'runtime_mappings')
+        return minorVersion < 11
+          ? '当前小版本不支持，运行时字段从 7.11 开始提供。'
+          : '当前版本支持运行时字段，7.11 引入。'
+      if (major === 8 && key === 'knn' && stack.includes('query'))
+        return minorVersion < 12
+          ? '当前版本不能在 query 内写 knn，8.12 起支持。'
+          : '当前版本支持 query.knn，8.12 引入。'
+      if (major === 8 && key === 'retriever' && id === 'search')
+        return minorVersion < 14
+          ? '当前小版本不支持 retriever，需 8.14 起。'
+          : '当前版本支持 retriever，8.14 引入。'
+      if (major === 8 && ['/_query', 'esql.query'].includes(key))
+        return minorVersion < 11
+          ? '当前版本不支持 ES|QL，需 8.11 起。'
+          : minorVersion < 14
+            ? '当前 ES|QL 为预览功能，8.14 起正式可用。'
+            : '当前版本支持 ES|QL，8.14 起正式可用。'
+      return ''
+    }
     for (const [name, fields] of Object.entries(db.graph)) {
+      if (major >= 9 && /RangeQuery(Base)?$/.test(name))
+        for (const k of ['from', 'to', 'include_lower', 'include_upper']) delete fields[k]
+      if (major >= 8 && /DateHistogram/.test(name)) delete fields.interval
+      if (major === 8 && minorVersion < 12 && /QueryContainer(ExclusiveProps)?$/.test(name))
+        delete fields.knn
       if (/^(QueryDsl)?QueryContainer(ExclusiveProps)?$/.test(name)) {
         if (major >= 8) {
           delete fields.common
@@ -178,8 +371,7 @@ const Reference = (function () {
         if (Object.prototype.hasOwnProperty.call(db.graph, ref)) Object.assign(result, db.graph[ref])
       return result
     }
-    function fields(r, stack, params) {
-      const api = find(r)
+    function fields(r, stack, params, api = find(r)) {
       if (!api) return {}
       const req = db.graph[api.req] || {}
       if (params) {
@@ -197,6 +389,7 @@ const Reference = (function () {
         return p
       }
       let map = db.graph[api.req + '_body'] || req
+      if (!api.body.length && !req.body && !db.graph[api.req + '_body']) map = {}
       if (api.body.length) map = Object.fromEntries(api.body.map((k) => [k, req[k] || ['object', '']]))
       if (
         api.id === 'cluster.put_settings' &&
@@ -241,9 +434,11 @@ const Reference = (function () {
       }
       return dynamic ? {} : map
     }
-    function entries(r, stack, params, esql) {
-      if (esql) return Object.keys(commands).map((key) => ({ key, info: commands[key], type: 'ES|QL' }))
-      const map = fields(r, stack, params)
+    function entries(r, stack, params, esql, api) {
+      if (esql)
+        return Object.keys(esCommands).map((key) => ({ key, info: esCommands[key], type: 'ES|QL' }))
+      api = api || find(r)
+      const map = fields(r, stack, params, api)
       return Object.keys(map)
         .filter((k) => allowed(k, ver) && k !== 'body')
         .map((key) => {
@@ -255,11 +450,76 @@ const Reference = (function () {
             type,
             values,
             info:
-              [tip, note, values.length ? '可选值 ' + values.join(' / ') : '']
+              [
+                caution(key, stack, api.id),
+                !stack.length && difference(api.id, (params ? '?' : ':') + key),
+                tip,
+                note,
+                values.length ? '可选值 ' + values.join(' / ') : '',
+              ]
                 .filter(Boolean)
                 .join(' ') || 'Elastic JS · ' + type,
           }
         })
+    }
+    const directory = new Map()
+    for (const { api, path } of routes) {
+      if (!directory.has(api)) directory.set(api, { api, paths: [] })
+      directory.get(api).paths.push(path)
+    }
+    function summary(api) {
+      const text = (db.summaries || {})[api.req]
+      return [
+        caution(api.id),
+        difference(api.id, '@'),
+        text ? (major < 8 ? '通用释义 · ' + text.split('. ')[0] : text) : fallbackSummary(api),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    }
+    function commandsFor(q = '') {
+      const terms = q.trim().toLowerCase().split(/\s+/)
+      return Array.from(directory.values())
+        .filter(({ api, paths }) => {
+          const text = [
+            api.id,
+            api.req,
+            ...api.methods,
+            ...paths,
+            summary(api),
+            ...api.query,
+            ...api.body,
+          ]
+            .join(' ')
+            .toLowerCase()
+          return terms.every((x) => text.includes(x))
+        })
+        .sort(
+          (a, b) => Number(b.api.id === q) - Number(a.api.id === q) || a.api.id.localeCompare(b.api.id),
+        )
+    }
+    function describe(api) {
+      const paths = directory.get(api).paths
+      const r = { path: paths[0], method: api.methods[0] }
+      const req = db.graph[api.req] || {}
+      const pathKeys = new Set(paths.join(' ').match(/\{\w+\}/g) || [])
+      const path = Array.from(pathKeys, (x) => {
+        const key = x.slice(1, -1),
+          [type, info] = api.doc[key] || req[key] || ['string', '替换为实际路径值']
+        return { key, type, info }
+      })
+      const output = ((delta && delta.outputs) || {})[api.req] || (db.outputs || {})[api.req] || {}
+      return {
+        path,
+        query: entries(r, [], true, false, api),
+        body: entries(r, [], false, false, api),
+        response: Object.entries(output).map(([key, [type, info]]) => ({ key, type, info })),
+      }
+    }
+    function children(type) {
+      return Object.entries(refs(type))
+        .filter(([key]) => allowed(key, ver))
+        .map(([key, [type, info]]) => ({ key, type, info: info || tips[key] }))
     }
     function paths(method, prefix) {
       const typed = prefix.replace(/^\//, '').split('/')
@@ -271,8 +531,20 @@ const Reference = (function () {
             p.startsWith('{') && typed[i - 1] && !typed[i - 1].startsWith('_') ? typed[i - 1] : p,
           )
           .join('/')
-        if (key.startsWith('/' + typed.join('/')))
-          list.push({ key, info: method + ' ' + path + ' · ' + api.id, type: api.req })
+        if (key.toLowerCase().startsWith('/' + typed.join('/').toLowerCase()))
+          list.push({
+            key,
+            info:
+              (difference(api.id, path) ? difference(api.id, path) + ' · ' : '') +
+              method +
+              ' ' +
+              path +
+              ' · ' +
+              api.id +
+              ' · ' +
+              summary(api).slice(0, 320),
+            type: api.req,
+          })
       }
       return list
     }
@@ -285,7 +557,8 @@ const Reference = (function () {
       }
       for (const [key, [type, note]] of Object.entries(dynamicSettings))
         add(key, type, note, 'cluster.put_settings')
-      for (const { api, path } of routes) add(path, api.methods.join(' / '), api.id, api.req)
+      for (const { api, path } of routes)
+        add(path, api.methods.join(' / '), api.id + ' · ' + summary(api), api.req)
       for (const name of Object.keys(db.graph)) {
         if (name.startsWith('Esql') && !Sense.esql(ver)) continue
         for (const key of Object.keys(db.graph[name])) {
@@ -297,7 +570,8 @@ const Reference = (function () {
       for (const api of db.apis)
         for (const key of Object.keys(api.doc)) add(key, api.doc[key][0], api.doc[key][1], api.id)
       if (Sense.esql(ver))
-        for (const [key, note] of Object.entries(commands)) add(key, '命令或函数', note, 'ES|QL')
+        for (const [key, note] of Object.entries({ ...esCommands, ...extraCommands }))
+          add(key, '命令或函数', note, 'ES|QL')
       if (q)
         list.sort(
           (a, b) =>
@@ -306,7 +580,29 @@ const Reference = (function () {
         )
       return list
     }
-    return { entries, paths, find, search, version: db.version }
+    function bodyEntries(r) {
+      const api = find(r)
+      if (!api || (!api.body.length && !db.graph[api.req + '_body'])) return []
+      return entries(r, [])
+    }
+    return {
+      entries,
+      paths,
+      find,
+      search,
+      bodyEntries,
+      commandsFor,
+      badge,
+      matched,
+      difference,
+      changes,
+      compare,
+      caution,
+      describe,
+      summary,
+      children,
+      version: db.version,
+    }
   }
   return catalog
 })()
