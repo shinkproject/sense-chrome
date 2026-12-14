@@ -498,6 +498,10 @@ const Reference = (function () {
           (a, b) => Number(b.api.id === q) - Number(a.api.id === q) || a.api.id.localeCompare(b.api.id),
         )
     }
+    const responses = (typeof module !== 'undefined' ? require('./response') : ResponseHelp).catalog(
+      db,
+      delta,
+    )
     function describe(api) {
       const paths = directory.get(api).paths
       const r = { path: paths[0], method: api.methods[0] }
@@ -508,12 +512,12 @@ const Reference = (function () {
           [type, info] = api.doc[key] || req[key] || ['string', '替换为实际路径值']
         return { key, type, info }
       })
-      const output = ((delta && delta.outputs) || {})[api.req] || (db.outputs || {})[api.req] || {}
+
       return {
         path,
         query: entries(r, [], true, false, api),
         body: entries(r, [], false, false, api),
-        response: Object.entries(output).map(([key, [type, info]]) => ({ key, type, info })),
+        response: responses.entries(api),
       }
     }
     function children(type) {
@@ -559,6 +563,10 @@ const Reference = (function () {
         add(key, type, note, 'cluster.put_settings')
       for (const { api, path } of routes)
         add(path, api.methods.join(' / '), api.id + ' · ' + summary(api), api.req)
+      if (q)
+        for (const api of directory.keys())
+          for (const field of responses.entries(api))
+            add(field.key, field.type, field.info, api.id + ' · 响应')
       for (const name of Object.keys(db.graph)) {
         if (name.startsWith('Esql') && !Sense.esql(ver)) continue
         for (const key of Object.keys(db.graph[name])) {
@@ -601,6 +609,7 @@ const Reference = (function () {
       describe,
       summary,
       children,
+      responses,
       version: db.version,
     }
   }

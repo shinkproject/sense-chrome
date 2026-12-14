@@ -90,11 +90,13 @@
     runs.sync()
     for (const id of ['rest', 'esql']) $(id).classList.toggle('active', next === id)
     $('format').disabled = $('template').disabled = next === 'esql'
+    $('compose').hidden = next === 'esql'
     describe()
   }
   $('rest').onclick = () => mode('rest')
   $('esql').onclick = () => mode('esql')
   function select(p) {
+    assistant.reset()
     snapshot()
     stop()
     reset()
@@ -134,6 +136,7 @@
       const delta = key ? await (await fetch('app/docs/' + key + '.json')).json() : null
       if (ticket !== generation) return
       reference = Reference(data, version, delta)
+      if (resultRecord && viewer && resultPath) resultDoc(viewer.getCursor())
       if ($('manualDialog').open) lookup()
       describe()
     } catch (e) {
@@ -332,6 +335,7 @@
           ms,
           finished: Date.now(),
           language: submittedMode,
+          request: { method: r.method, path: r.path },
         })
       } catch (err) {
         if (ac === controller) {
@@ -382,27 +386,27 @@
     grid = document.querySelector('table')
 
   let viewer = null
+  let resultRecord = null,
+    resultPath = null
   function resultDoc(pos) {
-    const line = viewer.getLine(pos.line) || ''
-    const m = line.match(/^\s*"((?:[^"\\]|\\.)+)"\s*:/)
-    const key = m ? m[1] : '响应结构'
-    const note = Guide.help(
-      key,
-      key === 'total' && /^\s{4}"total"/.test(line) && viewer.getLine(pos.line - 1).includes('"hits"')
-        ? ['hits']
-        : [],
-      true,
-    )
-    $('resultKey').textContent = key
+    if (!resultRecord || !resultPath) return
+    const path = resultPath(pos.line)
+    const key = path[path.length - 1]
+    const api = reference && reference.find(resultRecord.request)
+    const note = key && reference && reference.responses.explain(api, path, null, !resultRecord.ok)
+    $('resultKey').textContent = key || '响应结构'
+    $('resultKey').title = [api && api.id, ...path].filter(Boolean).join(' › ')
     $('resultHint').textContent =
       note ||
-      (m
-        ? '返回字段，值由当前请求、索引映射或聚合名称决定。'
-        : '点击行号旁的箭头折叠对象或数组，悬停字段查看说明。')
+      (key
+        ? '当前离线模型未定义此字段的业务含义。路径 ' + path.join('.')
+        : '悬停查看字段，选中文字可固定说明。')
+    $('explain').scrollTop = 0
   }
   function tree(value) {
     const show = value !== null
     for (const id of ['tree', 'explain', 'collapse', 'expand']) $(id).hidden = !show
+    resultPath = null
     if (!show) {
       if (viewer) {
         viewer.setValue('')
@@ -419,8 +423,9 @@
         lineWrapping: true,
         undoDepth: 0,
       })
-      viewer.on('cursorActivity', () => resultDoc(viewer.getCursor()))
+      viewer.on('cursorActivity', () => resultDoc(viewer.getCursor('from')))
       $('tree').onmousemove = (e) =>
+        !viewer.somethingSelected() &&
         resultDoc(viewer.coordsChar({ left: e.clientX, top: e.clientY }, 'window'))
       $('collapse').onclick = () => viewer.foldCode({ line: 0, ch: 0 }, null, 'fold')
       $('expand').onclick = () =>
@@ -430,12 +435,14 @@
           .forEach((m) => m.clear())
     }
     viewer.setValue(value)
+    resultPath = ResponseHelp.index(viewer)
     viewer.clearHistory()
     viewer.refresh()
     resultDoc({ line: 0 })
   }
   function display(record, cached) {
     reset()
+    resultRecord = record
     response = record.text
     $('status').className = record.ok ? '' : 'error'
     $('status').textContent =
@@ -451,6 +458,7 @@
   }
   function reset() {
     runs.hide()
+    resultRecord = null
     tree(null)
     response = null
     table = null
@@ -500,6 +508,11 @@
         for (const col of cols) {
           const th = document.createElement('th')
           th.textContent = col
+          if (reference && resultRecord) {
+            const api = reference.find(resultRecord.request)
+            const path = api && api.id === 'search' ? ['_source', col] : [col]
+            th.title = reference.responses.explain(api, path) || col
+          }
           tr.appendChild(th)
         }
         const body = grid.createTBody()
@@ -592,7 +605,15 @@
           const line = el(section, 'div', '')
           el(line, 'b', field.key + ' · ' + field.type)
           if (field.info) el(line, 'p', field.info)
-          if (depth < 7) describeFields(line, '子字段', reference.children(field.type), depth + 1)
+          if (depth < 7)
+            describeFields(
+              line,
+              '子字段',
+              field.output
+                ? reference.responses.entries(field.api, field.path, field.type)
+                : reference.children(field.type),
+              depth + 1,
+            )
         }
       }
     }
@@ -1154,6 +1175,16 @@
     cancel: run,
     busy: () => busy,
     esql: () => language === 'esql',
+  })
+  const assistant = Assistant.attach({
+    read,
+    send,
+    cm,
+    ref: () => reference,
+    profile: () => profile,
+    language: () => language,
+    busy: () => busy,
+    message,
   })
   select(profile)
 })()

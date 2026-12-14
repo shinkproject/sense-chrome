@@ -14,7 +14,7 @@
   "name": "sense-offline-console",
   "private": true,
   "scripts": {
-    "knowledge": "node tools/minors.cjs && node tools/knowledge.cjs && node tools/coverage.cjs",
+    "knowledge": "node tools/minors.cjs && node tools/knowledge.cjs && node tools/coverage.cjs && node tools/responses.cjs",
     "build": "node tools/build.cjs",
     "test": "node tools/build.cjs && node --test tools/test.cjs",
     "smoke": "node tools/smoke.cjs"

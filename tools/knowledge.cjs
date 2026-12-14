@@ -116,6 +116,10 @@ function descriptions(v) {
   }
   return result
 }
+if (require.main !== module) {
+  module.exports = types
+  return
+}
 const english = { 8: descriptions(8), 9: descriptions(9) }
 const fallback = types(9).graph
 for (const v of [6, 7, 8, 9]) {

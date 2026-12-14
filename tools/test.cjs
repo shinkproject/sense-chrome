@@ -271,3 +271,124 @@ test('Minor model differences, fallbacks and major-specific DSL warnings', () =>
   assert.match(nine.caution('interval', ['aggs', 't', 'date_histogram']), /fixed_interval/)
   assert.equal(nine.caution('interval', ['aggs', 't', 'histogram']), '')
 })
+test('Every declared response property has an offline explanation', () => {
+  const help = require('../app/response')
+  let top = 0,
+    nested = 0
+  for (const v of [6, 7, 8, 9]) {
+    const db = require('../app/docs/' + v + '.json')
+    for (const data of [
+      db,
+      ...Object.values(db.index).map((k) => require('../app/docs/' + k + '.json')),
+    ]) {
+      const c = help.catalog(db, data)
+      for (const [req, obj] of Object.entries(data.outputs || {})) {
+        const api = { req, id: req === 'ClusterHealthRequest' ? 'cluster.health' : 'other' }
+        for (const key of Object.keys(obj)) {
+          assert.ok(c.explain(api, [key]), v + ' ' + req + ' ' + key)
+          top++
+        }
+      }
+    }
+    const c = help.catalog(db)
+    for (const [model, fields] of Object.entries(db.responseModels)) {
+      for (const [key, [type, note]] of Object.entries(fields)) {
+        assert.ok(c.explain({ id: 'other' }, [key], { type, note }), model + ' ' + key)
+        nested++
+      }
+    }
+    const health = { id: 'cluster.health', req: 'ClusterHealthRequest' }
+    assert.match(c.explain(health, ['task_max_waiting_in_queue_millis']), /等待最久.*毫秒/)
+    assert.match(c.explain(health, ['number_of_in_flight_fetch']), /分片信息/)
+    assert.match(c.explain(health, ['indices', 'status', 'shards', '1', 'primary_active']), /主分片/)
+    assert.match(c.explain(health, ['indices', 'status']), /索引/)
+  }
+  const lines = S.pretty('{"hits":{"hits":[{"_source":{"status":1,"a\\"b":true}}]}}').split('\n')
+  const at = help.index({ getLine: (i) => lines[i], lineCount: () => lines.length })
+  assert.deepEqual(at(6), ['hits', 'hits', '_source', 'a"b'])
+  const c = help.catalog({})
+  assert.match(c.explain(null, at(5)), /业务字段/)
+  assert.notEqual(c.explain(null, ['hits', 'total']), c.explain(null, ['_shards', 'total']))
+  console.log({ top, nested })
+})
+const I = require('../app/intelligence')
+test('Model URL and credentials are isolated', () => {
+  const base = { url: 'https://models.example/v1/chat/completions', model: 'qa', user: 'qa' }
+  for (const auth of ['Bearer', 'Basic', 'ApiKey', 'none', 'api-key', 'x-api-key']) {
+    const conf = I.configuration({ ...base, auth }, 'token')
+    assert.equal(conf.url, base.url)
+    assert.equal(Object.keys(conf.headers).length, auth === 'none' ? 2 : 3)
+    assert.ok(!JSON.stringify(conf).includes('localhost:9200'))
+  }
+  for (const url of [
+    'file:///data',
+    'https://user:token@server/path',
+    'https://server/path?token=abc',
+    'https://server/#token',
+  ])
+    assert.throws(() => I.configuration({ ...base, url, auth: 'none' }, ''))
+  assert.throws(() => I.configuration({ ...base, auth: 'Bearer' }, ''))
+})
+test('Bounded, read-only agent query and evidence', () => {
+  for (const index of [
+    '_all',
+    '.system',
+    'orders-*',
+    'a/_delete_by_query',
+    'logs:remote',
+    'a,b,c,d,e,f,g,h,i',
+    '*',
+    '..',
+  ])
+    assert.throws(() => I.targets(index))
+  const scope = I.scope({ hours: 24, index: 'logs', fields: 'message', clock: '@timestamp' }, Date.now())
+  assert.throws(() => I.shards(scope, { logs: { settings: { index: { number_of_shards: '65' } } } }))
+  assert.throws(() => I.shards(scope, { other: { settings: { index: { number_of_shards: '1' } } } }))
+  assert.throws(() => I.scope({ ...scope, index: 'logs', fields: '*' }, Date.now()))
+  const terms = I.terms('{"terms":["timeout","timeout","reset","cancel","blocked"]}', [], 3)
+  assert.equal(terms.length, 3)
+  for (const v of [6, 7, 8, 9]) {
+    const q = I.query(scope, terms, v)
+    assert.equal(q.size, 0)
+    assert.equal(q._source, false)
+    assert.equal(q.query.bool.should.length, 3)
+    assert.equal(q.track_total_hits, v === 6 ? undefined : 10000)
+    assert.ok(q.query.bool.filter[0].range['@timestamp'].gte)
+  }
+  const raw = {
+    _shards: { total: 5, successful: 4, failed: 1 },
+    hits: {
+      total: { value: 10000, relation: 'gte' },
+      hits: [{ _source: { message: 'x'.repeat(1000), password: 'private' } }],
+    },
+  }
+  const s = I.summary(raw, scope.fields, 5)
+  assert.equal(s.complete, false)
+  assert.equal(s.exact, false)
+  assert.equal(s.samples[0].message.length, 180)
+  assert.equal(s.samples[0].password, undefined)
+  const cache = I.boundedCache()
+  for (let i = 0; i < 100000; i++) cache.set('test' + i, s)
+  assert.equal(cache.size(), 24)
+  assert.equal(cache.get('test0'), undefined)
+  cache.set('large', 'z'.repeat(12000))
+  assert.equal(cache.get('large'), undefined)
+  cache.clear()
+  assert.equal(cache.size(), 0)
+})
+test('Assistant drafts are search-only and bounded', () => {
+  assert.match(I.draft('{"size":4,"query":{"match_all":{}}}', 'logs'), /^POST \/logs\/_search/)
+  for (const bad of [
+    '{"size":100000}',
+    '{"script_fields":{}}',
+    '{}',
+    'DELETE /logs',
+    '[]',
+    '{"query":{"script":{}}}',
+  ])
+    assert.throws(() => I.draft(bad, 'logs'))
+  const source = fs.readFileSync('app/assistant.js', 'utf8')
+  assert.doesNotMatch(source, /innerHTML|eval\(|XMLHttpRequest|sendBeacon|WebSocket/)
+  assert.equal((source.match(/\bfetch\(/g) || []).length, 1)
+  assert.match(source, /fetch\(config.url/)
+})

@@ -1,8 +1,22 @@
 # Sense · 离线 Elasticsearch 工作台
 
-**0.2.0-beta.3** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
+**0.2.0-beta.4** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
 
 请先阅读[预发布说明及验收记录](BETA.md)。此版本用于测试，建议先使用只读账号。
+
+## 控制台与集群问答
+
+常规查询、文档、补全和结果解释均可离线使用。模型功能可选。点“模型设置”，输入兼容 [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 的完整地址和模型名，例如 `https://model.example/v1/chat/completions`。采用非流式 messages 请求，读取 choices[0].message.content。支持 Bearer、ApiKey、Basic、api-key、x-api-key 和无认证。密钥和 Basic 用户名仅在当前页有效。请勿把凭据写入 URL。请使用可信内网 HTTPS 服务。保存设置不会测试连接。
+
+- **自然语言生成 DSL** 在 REST 编辑区指定索引和问题。只在确认后向模型发送问题、ES 版本和按关键词匹配的离线说明。模型返回搜索请求体，插件限制为指定索引的 _search，先预览再追加，需手动执行。未自动获取映射，请在问题中写明字段名并复核语法和开销。
+- **集群问答** 输入具体索引、检索字段和问题。默认最近 24 小时，截至当前整分钟，可改时间字段和范围。建议先检测集群版本。模型只给出两轮关键词，插件构造只读 multi_match 和时间过滤，串行执行最多五组独立检索，再合并检索一次取得并集。每项可展开复核原请求，引用编号只校验是否存在，不能验证推断正确性。
+- 默认模型接收问题、版本、时间范围、同范围最近三轮摘要、关键词与命中统计。勾选发送片段后，每组最多四条，每条只选白名单字段的标量值，每字段最多 180 字符。用户输入和片段可能包含敏感信息，发送前请确认有权分享。不会转发集群认证头。
+- 每次先读取具体索引的分片设置，需要读取索引设置和搜索的权限。限 8 个具体索引、6 个字段和 64 个主分片。不枚举目录，拒绝通配符和无法确认范围的别名。ES 7+ 每节点最多 2 个并发分片请求，命中精确计数阈值为 10,000。出现下限、超时、失败或未覆盖时会提示。不能将未命中视为不存在。未使用跨查询快照，数据会变化。
+- 单次搜索设置 5 秒超时，客户端集群请求限 12 秒、256 KiB。模型每次限 45 秒、128 KiB。整轮最多 145 秒，可停止。仅缓存最多 24 份小型结果摘要，90 秒过期，页面显示最近 6 轮。切换集群、变更模型或清空问答时清除会话。浏览器中止请求不能确保服务端已停止计算。
+
+## 返回字段说明
+
+在 JSON 结果上悬停或点击字段，选中文字后固定说明。缓存按原请求解析。悬停底部字段名查看完整路径。手册可检索响应字段，命令目录提供嵌套响应结构。内置说明来自客户端类型注释和本项目编写的中文释义。早期客户端的同名类型可能复用新版说明。自定义字段、动态聚合、第三方插件以及缺少模型声明的字段需结合实际映射判断。
 
 ## 语句执行与回看
 
@@ -22,8 +36,8 @@
 
 | 浏览器 | 文件 | 说明 |
 | --- | --- | --- |
-| Chrome 79 至 108 | `sense-0.2.0-beta.3-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
-| Chrome 109 及更新版 | `sense-0.2.0-beta.3-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
+| Chrome 79 至 108 | `sense-0.2.0-beta.4-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
+| Chrome 109 及更新版 | `sense-0.2.0-beta.4-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
 
 1. 在联网的准备机上取得 ZIP 和 SHA256SUMS。Windows 可用 `Get-FileHash 文件名.zip -Algorithm SHA256` 比对。
 2. 将对应 ZIP 拷到目标机并解压到固定目录。不要同时启用两个版本。

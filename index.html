@@ -13,7 +13,7 @@
     <header>
       <div class="brand">
         <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="9" fill="#0a8273" />
+          <rect width="32" height="32" rx="9" fill="#006BB4" />
           <path
             d="m7 12 9-5 9 5-9 5zM7 17l9 5 9-5M7 22l9 5 9-5"
             stroke="white"
@@ -23,18 +23,22 @@
           /></svg
         >Sense
       </div>
-      <span class="beta">BETA 3</span>
+      <span class="beta">BETA 4</span>
+      <div id="spaces">
+        <button id="consoleMode" class="current">控制台</button><button id="askMode">✦ 集群问答</button>
+      </div>
       <select id="cluster" aria-label="集群"></select
       ><button id="settings">连接设置</button><button id="connect">检测版本</button>
       <div class="stretch"></div>
-      <button id="docs">离线手册</button><button id="library">历史与收藏</button
+      <button id="modelSettings">模型设置</button><button id="docs">离线手册</button
+      ><button id="library">历史与收藏</button
       ><button id="theme" title="切换亮色或深色" aria-label="切换主题">◐</button>
     </header>
     <section id="summary">
       <i id="light"></i><span id="endpoint"></span><span id="version"></span
       ><span id="notice" role="status"></span>
     </section>
-    <main>
+    <main id="workbench">
       <article id="left">
         <nav>
           <div class="seg">
@@ -52,6 +56,28 @@
           <button id="format" title="Ctrl + I">格式化</button><button id="save">收藏</button>
           <button class="primary" id="run">▶　运行 <kbd>Ctrl ↵</kbd></button>
         </nav>
+        <div id="compose">
+          <button id="writeMode" aria-expanded="false">✦ 自然语言生成 DSL</button
+          ><span id="connectedModel">未配置模型</span>
+          <form id="draftForm" hidden>
+            <input
+              id="targetIndex"
+              placeholder="具体索引，例如 orders"
+              aria-label="目标索引"
+              maxlength="500"
+              required
+            />
+            <input
+              id="instruction"
+              placeholder="例如，按天统计本周的订单量"
+              aria-label="查询意图"
+              maxlength="1200"
+              required
+            />
+            <button id="generate" class="primary">生成</button>
+          </form>
+          <small id="draftNotice" role="status"></small>
+        </div>
         <div id="edit"></div>
         <aside>
           <div class="line">
@@ -103,6 +129,120 @@
         </footer>
       </article>
     </main>
+    <section hidden id="assistant">
+      <section id="scopePanel">
+        <h2>检索范围</h2>
+        <p>只读查询 · 不扫描索引目录</p>
+        <label>具体索引<input id="askIndex" placeholder="orders-2026.12" maxlength="500" /></label>
+        <small>最多 8 个，逗号分隔，共 64 个主分片以内。</small>
+        <label>检索字段<input id="askFields" placeholder="title, message" maxlength="450" /></label>
+        <label
+          >时间范围<select id="windowSize">
+            <option value="1">最近 1 小时</option>
+            <option selected value="24">最近 24 小时</option>
+            <option value="168">最近 7 天</option>
+            <option value="720">最近 30 天</option>
+            <option value="0">不限制时间</option>
+          </select></label
+        >
+        <label id="timeLabel">时间字段<input id="dateField" value="@timestamp" maxlength="100" /></label>
+        <label class="check"
+          ><input type="checkbox" id="includeExamples" />向模型发送所选字段的命中片段</label
+        >
+        <small id="sharing">默认仅发送问题、关键词及命中统计。片段可能含敏感信息。</small>
+        <hr />
+        <b>本次会话</b>
+        <p id="modelLabel">尚未配置模型</p>
+        <button id="clearChat">清空问答与缓存</button>
+      </section>
+      <section id="conversation">
+        <div id="thread" aria-live="polite">
+          <div id="welcome">
+            <span>✦</span>
+            <h1>从集群里找答案</h1>
+            <p>指定索引和检索字段，提出一个可通过关键词验证的问题。</p>
+            <button id="sampleQuestion">最近有哪些超时或连接失败的记录？</button>
+          </div>
+        </div>
+        <form id="askForm">
+          <textarea
+            id="question"
+            aria-label="输入问题"
+            placeholder="输入问题或继续追问，Ctrl + Enter 发送"
+            maxlength="1200"
+            required
+          ></textarea>
+          <div class="line">
+            <small>最多 2 轮 · 6 次搜索 · 选定范围内的检索结果</small>
+            <div class="stretch"></div>
+            <button id="ask" class="primary">开始检索 ↑</button>
+          </div>
+        </form>
+      </section>
+    </section>
+    <dialog id="modelDialog">
+      <form id="modelForm" autocomplete="off">
+        <h2>模型设置</h2>
+        <p>使用兼容 Chat Completions 的端点。保存设置不会自动连接。</p>
+        <label
+          >完整请求 URL<input
+            id="modelURL"
+            type="url"
+            required
+            maxlength="1000"
+            placeholder="https://example.com/v1/chat/completions"
+        /></label>
+        <label
+          >模型名<input id="modelName" required maxlength="120" placeholder="模型服务中的模型标识"
+        /></label>
+        <label
+          >凭据类型<select id="credential">
+            <option>Bearer</option>
+            <option>ApiKey</option>
+            <option>api-key</option>
+            <option>x-api-key</option>
+            <option>Basic</option>
+            <option value="none">无认证</option>
+          </select></label
+        >
+        <label id="mUser" hidden>用户名<input id="modelUser" maxlength="160" /></label>
+        <label id="mPass"
+          >会话密钥或密码<input
+            id="modelSecret"
+            type="password"
+            autocomplete="new-password"
+            maxlength="8192"
+        /></label>
+        <small
+          >仅保存地址、模型和认证方式。凭据只在本页内存中使用。请使用可信的内网服务，HTTP
+          会明文传输内容。</small
+        >
+        <p id="modelError" role="alert"></p>
+        <div class="line">
+          <button type="button" id="forgetModel">移除配置</button>
+          <div class="stretch"></div>
+          <button type="button" id="cancelModel">取消</button><button class="primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="preview">
+      <h2>检查搜索请求</h2>
+      <p id="grounded"></p>
+      <pre id="generated"></pre>
+      <small>生成内容可能有误。请检查字段、查询范围和开销。插入后不会自动运行。</small>
+      <div class="line">
+        <div class="stretch"></div>
+        <button id="dismiss">取消</button><button id="append" class="primary">追加到编辑器</button>
+      </div>
+    </dialog>
+    <dialog id="consent">
+      <h2>确认发送范围</h2>
+      <p id="consentText"></p>
+      <div class="line">
+        <div class="stretch"></div>
+        <button id="decline">取消</button><button id="agree" class="primary">确认并开始</button>
+      </div>
+    </dialog>
     <dialog id="manualDialog">
       <div class="line">
         <h2>离线手册</h2>
@@ -175,7 +315,11 @@
     <script src="app/core.js"></script>
     <script src="app/reference.js"></script>
     <script src="app/guide.js"></script>
+    <script src="app/response-fields.js"></script>
+    <script src="app/response.js"></script>
     <script src="app/runs.js"></script>
+    <script src="app/intelligence.js"></script>
+    <script src="app/assistant.js"></script>
     <script src="app/main.js"></script>
   </body>
 </html>
