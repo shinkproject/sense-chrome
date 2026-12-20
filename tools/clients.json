@@ -1,0 +1,170 @@
+{
+  "6.7": {
+    "v": "6.7.1",
+    "integrity": "sha512-0mFiUvNL6YTakZBOQqRddi/9NvWeYNKhdrDoIqbeJ9BR8hQSEljZJf4bD/WokLySKJmTap/mXzyJo+NFSMZAPw=="
+  },
+  "7.0": {
+    "v": "7.0.1",
+    "integrity": "sha512-cnUqsZhhxpfiGduhI2kgEh/EuWmPagcmzFXfBdkSa8UiL+s9vGeCIYWCm55g6nXTEdqeWRr7GirOLmdM+JFnHQ=="
+  },
+  "7.1": {
+    "v": "7.1.0",
+    "integrity": "sha512-evfs+W6hrC0wu11w/0xL1ZXADHiCbWnVBUbAhZe3xjaFKDfOGioHkPULaEE8uALe7PPPNAMuFErWzutAwwcU9g=="
+  },
+  "7.2": {
+    "v": "7.2.0",
+    "integrity": "sha512-n4t7XX5NLf4KuFVx7h/0V3WgF5BLRWUDvRyYMf+iRbR2dvZSD3BFYSqw757uDcXOE5lnxhJHBoT6CptpA6HW0g=="
+  },
+  "7.3": {
+    "v": "7.3.0",
+    "integrity": "sha512-CA8V4txIS+BPZg37ZVtOi5mN2xnXYAeQUCvgkjdtc2CzTd5pJrjdPzdmaDDATNc8nhlHMrqxMZZmpKD3OUkjAg=="
+  },
+  "7.4": {
+    "v": "7.4.0",
+    "integrity": "sha512-HpEKHH6mHQRvea3lw4NNJw9ZUS1KmkpwWKHucaHi1svDn+/fEAwY0wD8egL1vZJo4ZmWfCQMjVqGL+Hoy1HYRw=="
+  },
+  "7.5": {
+    "v": "7.5.1",
+    "integrity": "sha512-MoZ8/DgwYDf2KaOIVonvPv+ywslacCBHSQwzPjRRzUxs5TD4HTNbaxhhc2S8cjHA1XqT5i7zLepDXbvAYyYDeQ=="
+  },
+  "7.6": {
+    "v": "7.6.1",
+    "integrity": "sha512-TEffCqUM9mK91eScc8pC/7p5+hF3+dXuz1lm40sxsB6495ilcVz7nn31BtOoocRTtmGdHjsCQRZqPpM0caatcQ=="
+  },
+  "7.7": {
+    "v": "7.7.1",
+    "integrity": "sha512-OzCitXAMQ4pC6EwtPCO0KBygjDFcBMBrJ6pBguYuZxtMbRLOPjcS1Er31N0+J6mp2Q8pU0HGm1FAGfGe6FJReQ=="
+  },
+  "7.8": {
+    "v": "7.8.0",
+    "integrity": "sha512-rUOTNN1At0KoN0Fcjd6+J7efghuURnoMTB/od9EMK6Mcdebi6N3z5ulShTsKRn6OanS9Eq3l/OmheQY1Y+WLcg=="
+  },
+  "7.9": {
+    "v": "7.9.1",
+    "integrity": "sha512-NfPADbm9tRK/4ohpm9+aBtJ8WPKQqQaReyBKT225pi2oKQO1IzRlfM+OPplAvbhoH1efrSj1NKk27L+4BCrzXQ=="
+  },
+  "7.10": {
+    "v": "7.10.0",
+    "integrity": "sha512-vXtMAQf5/DwqeryQgRriMtnFppJNLc/R7/R0D8E+wG5/kGM5i7mg+Hi7TM4NZEuXgtzZ2a/Nf7aR0vLyrxOK/w=="
+  },
+  "7.11": {
+    "v": "7.11.0",
+    "integrity": "sha512-AFVVuANIdbV1qYjuOi4hnsX/DehWYG+bbhQO4amq9K4/NnzU7mpGWOPgVlRQTiX+vBfBkx7SL6h4QEjIlM3ztA=="
+  },
+  "7.12": {
+    "v": "7.12.0",
+    "integrity": "sha512-GquUEytCijFRPEk3DKkkDdyhspB3qbucVQOwih9uNyz3iz804I+nGBUsFo2LwVvLQmQfEM0IY2+yoYfEz5wMug=="
+  },
+  "7.13": {
+    "v": "7.13.0",
+    "integrity": "sha512-WgwLWo2p9P2tdqzBGX9fHeG8p5IOTXprXNTECQG2mJ7z9n93N5AFBJpEw4d35tWWeCWi9jI13A2wzQZH7XZ/xw=="
+  },
+  "7.14": {
+    "v": "7.14.1",
+    "integrity": "sha512-pnbh8ddXdxlQdZZfMCwxIIv8KscdhJysVI4ZAc9pBl/cUrLinAj+0gIyTgWA30cOFoKZSLlB9ZXGx6R0SJkIwg=="
+  },
+  "7.15": {
+    "v": "7.15.0",
+    "integrity": "sha512-FUKvjV2IKtIiWsvBy7D+wLbSEONsmNR15RRN7P/Sb30g4ObZRHH2qGOP5PPnzxdntEkzZ8HzY7nKKXFS+3Du1g=="
+  },
+  "7.16": {
+    "v": "7.16.0",
+    "integrity": "sha512-lMY2MFZZFG3om7QNHninxZZOXYx3NdIUwEISZxqaI9dXPoL3DNhU31keqjvx1gN6T74lGXAzrRNP4ag8CJ/VXw=="
+  },
+  "8.0": {
+    "v": "8.0.0",
+    "integrity": "sha512-V9H35N4rc9uxf+5WYSOwdwdJeP+oa5i933QuMKJNaLj9PbADVXj1sCkCt7qdAmRf/0qOuTuVK18fNrkHhWUDCA=="
+  },
+  "8.1": {
+    "v": "8.1.0",
+    "integrity": "sha512-IiZ6u77C7oYYbUkx/YFgEJk6ZtP+QDI97VaUWiYD14xIdn/w9WJtmx/Y1sN8ov0nZzrWbqScB2Z7Pb8oxo7vqw=="
+  },
+  "8.2": {
+    "v": "8.2.1",
+    "integrity": "sha512-Kwerd8DfNZdBGgl7fkn+20kXkw1QePB3goTv5QwW9poo2d4VbPE0EChmh6irpXWAGsVSYiKr8x6bh8dH5YdylA=="
+  },
+  "8.4": {
+    "v": "8.4.0",
+    "integrity": "sha512-0QZDBePnb5a+d76zjlMYq96IDf0AOuGP7JHugFUYlYwTC7rZvROuZSpoUsvpUjNH2CzMqWgNLIekIR6EHRMIQA=="
+  },
+  "8.5": {
+    "v": "8.5.0",
+    "integrity": "sha512-iOgr/3zQi84WmPhAplnK2W13R89VXD2oc6WhlQmH3bARQwmI+De23ZJKBEn7bvuG/AHMAqasPXX7uJIiJa2MqQ=="
+  },
+  "8.6": {
+    "v": "8.6.1",
+    "integrity": "sha512-62JBl+8i9csbZ7fbhQshlhATAv1psMIjGI+w+iTm8GSrYTgOPVgw5ZcwGrLFFQJDiGYUz0bQjylF+RonRB6A1g=="
+  },
+  "8.7": {
+    "v": "8.7.3",
+    "integrity": "sha512-8/4+JqTEr/bUvhEq/VMh1VxS4/zYMYeZwapeGc3LBVEy1NqzBo0hHa2MQtI8e9lVWkUadK23kpfPXLa/t4mfZQ=="
+  },
+  "8.8": {
+    "v": "8.8.2",
+    "integrity": "sha512-PeEczLQsLUe2HYlZtvuhaym0aW7j2cSsMGH64X7fUQDSuMz7MYpkJqYRZ3/HfOrRIyX3La1UsfT/BeXeowDJOQ=="
+  },
+  "8.9": {
+    "v": "8.9.2",
+    "integrity": "sha512-fwsyYjuu3UEMVFViul+y7xlizEc9Fnp7MDeht6/IFMwWVnZ+I1fg5nJTa1rskdOhxOYHCimclMSYe9HlNmmiQg=="
+  },
+  "8.10": {
+    "v": "8.10.1",
+    "integrity": "sha512-NTYuTXGV2SdEwH1DvIwENTauBQePrBdMk9rGM67CLg365Ch/y3PAnNUQWS5xeSAHMUxo4/WKO+Ljy8f5L687mA=="
+  },
+  "8.11": {
+    "v": "8.11.1",
+    "integrity": "sha512-6U14wNwo3wgqlJX7YLCP5uwTPYD5vMwMNIELHtv1YIko6huUDksnZDI8hOy1VXtR0Mg5ju0pJjsZXTnfTwfYmg=="
+  },
+  "8.12": {
+    "v": "8.12.3",
+    "integrity": "sha512-9IdpzAX/ecNPe9iqy0+dHdATZp8iE8Lh5b+9tYIgR5sIOBQkcxf97DODcPV7k6pTRubDYmExlUCrgTtTFnbsqQ=="
+  },
+  "8.13": {
+    "v": "8.13.1",
+    "integrity": "sha512-2G4Vu6OHw4+XTrp7AGIcOEezpPEoVrWg2JTK1v/exEKSLYquZkUdd+m4yOL3/UZ6bTj7hmXwrmYzW76BnLCkJQ=="
+  },
+  "8.14": {
+    "v": "8.14.1",
+    "integrity": "sha512-gRFtAt9ALUVhR7ngAh7MROMejE16viNHy6hluZc/mMO6IRFRqeFqa/NOqmvP5wK+2z8N8a73ebpMDOCuNrYUCQ=="
+  },
+  "8.15": {
+    "v": "8.15.3",
+    "integrity": "sha512-T6NgSirgtlUC8GoPpstDt7dHu3Fxl7BxqcO8Fo+i9AoSNJRO+oRYzoSBD6kDRKCxm0BVsl424wDN5wglWJ+ofQ=="
+  },
+  "8.16": {
+    "v": "8.16.4",
+    "integrity": "sha512-i40uv4UkxUjOEicwHFE55wmIAiHzHwZ7veGQLHXn/YTKKlaMgLB40/jocR4bKhc3IwzQYOHAcVHUP7Qak9b6oA=="
+  },
+  "8.17": {
+    "v": "8.17.1",
+    "integrity": "sha512-EaDP4/jfNu0nhnHZjxk9bL9ofKWKX9QUdEJ8QsGa+/KMPBEwD+HMyYXH4FSRlg7YONI0UbdO/mMZobvcEnMFBA=="
+  },
+  "9.0": {
+    "v": "9.0.4",
+    "integrity": "sha512-G/J1QRioDQ233IHNf1HERx0HNF+u+S4LEKZa8ZVHIg+hvPVyWObjY7xVJBWmOfdJNgC/gHPGlEz5XethvCUF0A=="
+  },
+  "8.18": {
+    "v": "8.18.2",
+    "integrity": "sha512-2pOc/hGdxkbaDavfAlnUfjJdVsFRCGqg7fpsWJfJ2UzpgViIyojdViHg8zOCT1J14lAwvDgb9CNETWa3SBZRfw=="
+  },
+  "9.1": {
+    "v": "9.1.1",
+    "integrity": "sha512-s/JZtHZjtbAYC2gdSzm4LLOSReR724e7cf7ZauIAZlGvAyMgZPZCJpq7xHazSy4rZZhule4ubMs4vepBgWvKQA=="
+  },
+  "9.2": {
+    "v": "9.2.1",
+    "integrity": "sha512-jXK+1tIaoz9HrV+0Wwumd4NEUyTNCiw5IkxdWRhqXD42WfHh+hMCLzmMne0bXS6dzvCX4Lva+9W7yN5HxalEgw=="
+  },
+  "9.3": {
+    "v": "9.3.4",
+    "integrity": "sha512-Mp14fPEYx+WTfZdcvAaZ9WkLYGHQCbwMx6EP5VCucYdhv4cn/g2sbnMT5HzK+gX3XEpBnnkEK/+WysCKzxuo3A=="
+  },
+  "9.4": {
+    "v": "9.4.3",
+    "integrity": "sha512-SF8FEzWVdYO7X0X0NcuzDqwj5jGOu6kbvKhbx+mLtHZG5NBzlBrP9Jk7XfwACjoXtwXszqdGRzuCRYsKZhitHw=="
+  },
+  "9.5": {
+    "v": "9.5.1",
+    "integrity": "sha512-2ZZqCmgGPjSYn+OphFRYm9g46KVINA0i8fRmlPHJC60RvJeFB6NSHO0nKKOOYhm3WRXyGkLu1xkdXe724fnmnA=="
+  }
+}

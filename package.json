@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "acorn": "^8.19.2",
+    "codemirror": "^5.65.21",
+    "es6": "npm:@elastic/elasticsearch@^6.8.8",
+    "es7": "npm:@elastic/elasticsearch@^7.17.14",
+    "es8": "npm:@elastic/elasticsearch@^8.19.2",
+    "es9": "npm:@elastic/elasticsearch@^9.6.1",
+    "jszip": "^3.10.2",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "name": "sense-offline-console",
+  "private": true,
+  "scripts": {
+    "knowledge": "node tools/minors.cjs && node tools/knowledge.cjs && node tools/coverage.cjs && node tools/responses.cjs",
+    "build": "node tools/build.cjs",
+    "test": "node tools/build.cjs && node --test tools/test.cjs",
+    "smoke": "node tools/smoke.cjs"
+  }
+}

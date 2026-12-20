@@ -1,3 +1,15 @@
+## 2.0.0 · shinkproject
+
+本分支重写控制台，新增分版本离线手册、双语补全、语句结果缓存、ES|QL、表格导出和可选智能问答。提供 MV2、MV3 两套构建。完整功能、升级方式和许可变更见 [2.0 发布说明](RELEASE.md)。
+
+## 0.2.0-beta.1 · shinkproject
+
+- 将扩展拆为 MV2 与 MV3 两种构建，替换原版前端入口。
+- 增加按集群隔离的连接配置、内置版本化参考、ES|QL、分页表格及 UTF-8 文件导出。
+- 保留响应数字原文，限制历史、响应和表格资源。详见 [测试说明](BETA.md)。
+
+以下历史来自上游项目。
+
 <a name="v1.0.0"></a>
 ## [v1.0.0](https://github.com/StephaneBour/sense-chrome/releases/tag/v1.0.0)
 
@@ -53,4 +65,3 @@
 ### Contributors
 
 @StephaneBour, @iraleigh, @znanev, @G0-DVL
-                    
