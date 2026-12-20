@@ -34,8 +34,17 @@ async function main() {
     })
     await page.goto(new URL('/index.html', worker.url()).href)
     await page.waitForFunction(() => document.querySelector('#source').textContent.includes('Elastic'))
+    await require('./language-test.cjs')(page)
+    await require('./completion-test.cjs')(page)
+    await page.reload()
+    await page.waitForFunction(() =>
+      document.querySelector('#source').textContent.includes('小版本一致'),
+    )
     await require('./ai-test.cjs')(page)
-    await page.evaluate(() => localStorage.clear())
+    await page.evaluate(() => {
+      localStorage.clear()
+      localStorage.setItem('sense.docLanguage', 'zh')
+    })
     await page.reload()
     await page.waitForFunction(() => document.querySelector('#source').textContent.includes('Elastic'))
     await require('./statement-test.cjs')(page)

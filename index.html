@@ -23,15 +23,23 @@
           /></svg
         >Sense
       </div>
-      <span class="beta">BETA 4</span>
+      <span class="beta">BETA 5</span>
       <div id="spaces">
         <button id="consoleMode" class="current">控制台</button><button id="askMode">✦ 集群问答</button>
       </div>
       <select id="cluster" aria-label="集群"></select
       ><button id="settings">连接设置</button><button id="connect">检测版本</button>
       <div class="stretch"></div>
-      <button id="modelSettings">模型设置</button><button id="docs">离线手册</button
-      ><button id="library">历史与收藏</button
+      <button id="modelSettings">模型设置</button
+      ><select
+        id="docLanguage"
+        aria-label="文档语言 / Documentation language"
+        title="文档语言 / Documentation language"
+      >
+        <option value="auto">跟随浏览器</option>
+        <option value="zh">中文</option>
+        <option value="en">English</option></select
+      ><button id="docs">离线手册</button><button id="library">历史与收藏</button
       ><button id="theme" title="切换亮色或深色" aria-label="切换主题">◐</button>
     </header>
     <section id="summary">
@@ -45,7 +53,7 @@
             <button id="rest" class="active">REST</button><button id="esql">ES|QL</button>
           </div>
           <div class="stretch"></div>
-          <button id="complete">补全</button
+          <button id="catChoose" hidden>选列</button><button id="complete">补全</button
           ><select id="shortcut" aria-label="补全快捷键" title="更改补全快捷键">
             <option>F2</option>
             <option>F4</option>
@@ -90,6 +98,17 @@
           <pre id="syntax" hidden></pre>
         </aside>
       </article>
+      <div
+        id="splitter"
+        role="separator"
+        tabindex="0"
+        aria-label="调整编辑器宽度"
+        aria-orientation="vertical"
+        aria-valuemin="32"
+        aria-valuemax="68"
+        aria-valuenow="50"
+        title="拖动调整宽度，双击恢复均分"
+      ></div>
       <article id="right">
         <nav>
           <div class="seg">
@@ -243,11 +262,29 @@
         <button id="decline">取消</button><button id="agree" class="primary">确认并开始</button>
       </div>
     </dialog>
+    <dialog id="catDialog">
+      <div class="line">
+        <h2 id="catTitle">选择返回列</h2>
+        <div class="stretch"></div>
+        <button id="catClose">取消</button><button class="primary" id="catApply">应用</button>
+      </div>
+      <input id="catFind" placeholder="搜索列名、别名或说明" aria-label="筛选 CAT 列名" />
+      <div id="catPicked"></div>
+      <div id="catList"></div>
+    </dialog>
     <dialog id="manualDialog">
       <div class="line">
         <h2>离线手册</h2>
         <div class="stretch"></div>
-        <button id="done">关闭</button>
+        <select
+          id="manualLanguage"
+          aria-label="文档语言 / Documentation language"
+          title="文档语言 / Documentation language"
+        >
+          <option value="auto">跟随浏览器</option>
+          <option value="zh">中文</option>
+          <option value="en">English</option></select
+        ><button id="done">关闭</button>
       </div>
       <input
         id="lookup"
@@ -312,11 +349,16 @@
     <script src="app/vendor/foldcode.js"></script>
     <script src="app/vendor/brace-fold.js"></script>
     <script src="app/vendor/foldgutter.js"></script>
+    <script src="app/doc-en.js"></script>
+    <script src="app/doc-zh.js"></script>
+    <script src="app/language.js"></script>
     <script src="app/core.js"></script>
+    <script src="app/cat-819.js"></script>
     <script src="app/reference.js"></script>
     <script src="app/guide.js"></script>
     <script src="app/response-fields.js"></script>
     <script src="app/response.js"></script>
+    <script src="app/completion.js"></script>
     <script src="app/runs.js"></script>
     <script src="app/intelligence.js"></script>
     <script src="app/assistant.js"></script>

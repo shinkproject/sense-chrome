@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Sense · Offline Console",
-  "version": "0.2.0.4",
-  "version_name": "0.2.0-beta.4",
+  "version": "0.2.0.5",
+  "version_name": "0.2.0-beta.5",
   "minimum_chrome_version": "109",
   "description": "Offline Elasticsearch REST and ES|QL console with local documentation.",
   "background": {

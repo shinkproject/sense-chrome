@@ -1,14 +1,18 @@
 'use strict'
-const ResponseHelp = (function () {
-  const notes = typeof module !== 'undefined' ? require('./response-fields') : ResponseFields
+function makeResponseHelp() {
+  const D = typeof module === 'undefined' ? Documentation.text : (s) => s
+  const notes =
+    typeof module !== 'undefined' ? require('./response-fields') : Documentation.fields(ResponseFields)
   const guide = typeof module !== 'undefined' ? require('./guide') : Guide
   const health = {
-    status:
+    status: D(
       '当前范围内最差的分片健康状态。green 表示主分片和副本全部活跃，yellow 表示主分片活跃但有副本未就绪，red 表示有主分片不可用。',
-    timed_out:
+    ),
+    timed_out: D(
       '等待请求指定的健康条件是否超时。true 表示在超时前未满足条件，false 不等同于集群一定为绿色。',
-    indices: '按索引名展开的健康统计，使用 level=indices 或 level=shards 查看。',
-    shards: '按分片编号展开的健康统计，使用 level=shards 查看。',
+    ),
+    indices: D('按索引名展开的健康统计，使用 level=indices 或 level=shards 查看。'),
+    shards: D('按分片编号展开的健康统计，使用 level=shards 查看。'),
   }
   const own = (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined)
   function catalog(db, delta) {
@@ -48,17 +52,17 @@ const ResponseHelp = (function () {
       const text = own(notes, key)
       if (parents.includes('_source') || parents.includes('fields') || parents.includes('highlight')) {
         const container = parents.includes('_source')
-          ? '源文档'
+          ? D('源文档')
           : parents.includes('highlight')
-            ? '高亮片段'
-            : '提取结果'
+            ? D('高亮片段')
+            : D('提取结果')
         return (
           container +
-          '中的业务字段「' +
+          D('中的业务字段「') +
           key +
-          '」。字段路径为 ' +
+          D('」。字段路径为 ') +
           path.join('.') +
-          '，业务含义由写入方定义。'
+          D('，业务含义由写入方定义。')
         )
       }
       if (
@@ -67,73 +71,79 @@ const ResponseHelp = (function () {
         parents.includes('root_cause') ||
         parents.includes('caused_by')
       ) {
-        if (key === 'status') return '此次请求失败的 HTTP 状态码，结合 error.type 和 reason 判断原因。'
-        if (key === 'type') return 'Elasticsearch 抛出的异常类别，用于区分参数、权限、索引等错误。'
-        if (key === 'index') return '发生错误的索引名称。'
+        if (key === 'status')
+          return D('此次请求失败的 HTTP 状态码，结合 error.type 和 reason 判断原因。')
+        if (key === 'type') return D('Elasticsearch 抛出的异常类别，用于区分参数、权限、索引等错误。')
+        if (key === 'index') return D('发生错误的索引名称。')
         if (text) return text
       }
       if (id === 'cluster.health') {
-        if (parent === 'indices') return '索引「' + key + '」的健康状态及其主分片和副本分配统计。'
-        if (parent === 'shards') return '编号为 ' + key + ' 的分片组，包含该主分片与所有副本的状态。'
+        if (parent === 'indices') return D('索引「') + key + D('」的健康状态及其主分片和副本分配统计。')
+        if (parent === 'shards')
+          return D('编号为 ') + key + D(' 的分片组，包含该主分片与所有副本的状态。')
         if (own(health, key)) return health[key]
       }
       if (parent === 'aggregations' || parent === 'aggs')
-        return '请求中名为「' + key + '」的聚合结果，子字段由所用的聚合算法决定。'
-      if (parent === 'nodes') return '节点标识「' + key + '」对应的节点信息及本次查询的指标。'
-      if (parent === 'indices') return '索引「' + key + '」对应的配置或统计结果。'
-      if (parent === 'properties') return '映射字段「' + key + '」的类型及索引参数。'
-      if (parent === 'buckets' && key === 'key') return '用于区分当前分组的桶键。'
+        return D('请求中名为「') + key + D('」的聚合结果，子字段由所用的聚合算法决定。')
+      if (parent === 'nodes') return D('节点标识「') + key + D('」对应的节点信息及本次查询的指标。')
+      if (parent === 'indices') return D('索引「') + key + D('」对应的配置或统计结果。')
+      if (parent === 'properties') return D('映射字段「') + key + D('」的类型及索引参数。')
+      if (parent === 'buckets' && key === 'key') return D('用于区分当前分组的桶键。')
       if (parent === '_shards' && key === 'total')
-        return '本次请求涉及的分片总数，包含成功、跳过或失败的分片。'
-      if (parent === '_nodes' && key === 'total') return '本次操作涉及的节点总数。'
+        return D('本次请求涉及的分片总数，包含成功、跳过或失败的分片。')
+      if (parent === '_nodes' && key === 'total') return D('本次操作涉及的节点总数。')
       if (parent === '_nodes' && ['successful', 'failed'].includes(key))
-        return key === 'failed' ? '执行失败的节点数。' : '成功响应的节点数。'
+        return key === 'failed' ? D('执行失败的节点数。') : D('成功响应的节点数。')
       if (
         parent === '_clusters' &&
         ['total', 'successful', 'failed', 'skipped', 'running', 'partial'].includes(key)
       )
         return (
           {
-            total: '参与查询',
-            successful: '成功响应',
-            failed: '执行失败',
-            skipped: '被跳过',
-            running: '仍在查询',
-            partial: '仅返回部分结果',
-          }[key] + '的集群数。'
+            total: D('参与查询'),
+            successful: D('成功响应'),
+            failed: D('执行失败'),
+            skipped: D('被跳过'),
+            running: D('仍在查询'),
+            partial: D('仅返回部分结果'),
+          }[key] + D('的集群数。')
         )
       if (parent === 'hits' && key === 'total')
-        return '匹配查询的文档总数，不是当前页条数。对象形式中 value 表示数量，relation 表示统计精度。'
+        return D(
+          '匹配查询的文档总数，不是当前页条数。对象形式中 value 表示数量，relation 表示统计精度。',
+        )
       if (key === 'value' && parent === 'total')
-        return '命中文档数量。relation 为 gte 时这是下限，为 eq 时是精确值。'
+        return D('命中文档数量。relation 为 gte 时这是下限，为 eq 时是精确值。')
       if (key === 'value' && parents.includes('aggregations'))
-        return '当前聚合计算得到的指标值，计算方式由请求中对应的聚合定义决定。'
-      if (key === 'value_as_string') return '按聚合的 format 参数格式化后的指标值。'
+        return D('当前聚合计算得到的指标值，计算方式由请求中对应的聚合定义决定。')
+      if (key === 'value_as_string') return D('按聚合的 format 参数格式化后的指标值。')
       if (key === 'status' && parents.includes('items'))
-        return '这项批量操作的 HTTP 状态码，外层请求成功时单项仍可能失败。'
+        return D('这项批量操作的 HTTP 状态码，外层请求成功时单项仍可能失败。')
       if (id === 'cat.indices' && key === 'status')
-        return '索引的打开或关闭状态，open 可访问，close 已关闭。'
+        return D('索引的打开或关闭状态，open 可访问，close 已关闭。')
       if (
         id.startsWith('cat.') &&
         field.note &&
         !['docs.count', 'docs.deleted', 'store.size', 'pri.store.size', 'health'].includes(key)
       )
         return field.note
-      if (id === 'info' && key === 'name') return '响应本次请求的 Elasticsearch 节点名称。'
-      if (id === 'info' && key === 'version') return '当前节点的软件版本、构建信息和兼容范围。'
+      if (id === 'info' && key === 'name') return D('响应本次请求的 Elasticsearch 节点名称。')
+      if (id === 'info' && key === 'version') return D('当前节点的软件版本、构建信息和兼容范围。')
       if (parent === 'columns' && key === 'type')
-        return '本列的数据类型，决定如何读取 values 中相同列位置的值。'
+        return D('本列的数据类型，决定如何读取 values 中相同列位置的值。')
       if (parent === 'columns' && key === 'name')
-        return '结果列名，按 columns 顺序对应 values 中的各列。'
+        return D('结果列名，按 columns 顺序对应 values 中的各列。')
       if (parent === 'thread_pool' || parents.includes('thread_pool')) {
-        if (key === 'completed') return '线程池累计执行完成的任务数。'
-        if (key === 'active') return '线程池中正在执行任务的线程数。'
+        if (key === 'completed') return D('线程池累计执行完成的任务数。')
+        if (key === 'active') return D('线程池中正在执行任务的线程数。')
       }
-      if (parents.includes('jvm') && key === 'version') return '节点使用的 Java 虚拟机版本。'
+      if (parents.includes('jvm') && key === 'version') return D('节点使用的 Java 虚拟机版本。')
       if (parents.includes('nodes') && key === 'roles') return notes.roles_node
-      if (parent === 'version' && key === 'number') return '当前响应节点的 Elasticsearch 版本号。'
+      if (parent === 'version' && key === 'number') return D('当前响应节点的 Elasticsearch 版本号。')
+      if (typeof module === 'undefined' && Documentation.en && field.note && id !== 'cluster.health')
+        return field.note
       if (field.dynamic && !text && !field.note)
-        return '按名称或标识符分组的结果。展开后，每个键对应一个 ' + field.type + ' 条目。'
+        return D('按名称或标识符分组的结果。展开后，每个键对应一个 ') + field.type + D(' 条目。')
       if (
         text &&
         (!field.note ||
@@ -201,5 +211,6 @@ const ResponseHelp = (function () {
     }
   }
   return { catalog, index }
-})()
+}
+let ResponseHelp = makeResponseHelp()
 if (typeof module !== 'undefined') module.exports = ResponseHelp

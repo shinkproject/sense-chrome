@@ -731,43 +731,187 @@ summary {
   --hover: #28364a;
 }
 header {
-  background: #101c3f;
-  color: #fff;
-  padding: 9px 18px;
+  background: var(--paper);
+  color: var(--text);
+  padding: 0 16px;
+  min-height: 50px;
   flex-wrap: wrap;
-  border: 0;
+  border-bottom: 1px solid var(--edge);
 }
 header button,
 header select {
-  color: #dbe5f6;
+  color: var(--muted);
   background: transparent;
   border-color: transparent;
+  padding: 5px 9px;
 }
 header select option {
   color: var(--text);
   background: var(--paper);
 }
 header button:hover,
-header select:hover,
-#spaces .current {
-  color: #fff;
-  background: #243e66;
+header select:hover {
+  color: var(--accent);
+  background: var(--wash);
 }
 #spaces {
-  margin-left: 20px;
+  margin-left: 18px;
+  padding-left: 12px;
+  border-left: 1px solid var(--edge);
+}
+#spaces button {
+  height: 48px;
+  border-radius: 0;
+  margin: 0;
+  padding: 0 14px;
+  font-weight: 600;
 }
 #spaces .current {
-  box-shadow: inset 0 -2px #67d9ef;
+  color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
 }
 #cluster {
-  border: 1px solid #48618a;
+  border: 1px solid var(--edge);
   margin-left: 18px;
-  max-width: 224px;
+  max-width: 200px;
+  color: var(--text);
+}
+#docLanguage {
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  max-width: 135px;
+}
+.brand {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+}
+.brand svg {
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
 }
 .beta {
-  background: #203b58;
-  color: #83eddb;
+  background: var(--wash);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 1px 8px;
 }
+#splitter {
+  display: none;
+}
+@media (min-width: 821px) {
+  #workbench {
+    grid-template-columns: calc(var(--split, 50%) - 5px) 10px minmax(0, 1fr);
+    grid-gap: 0;
+    padding: 0;
+  }
+  #workbench article {
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  #splitter {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: col-resize;
+    touch-action: none;
+    background: var(--bg);
+    border-left: 1px solid var(--edge);
+    border-right: 1px solid var(--edge);
+  }
+  #splitter::after {
+    content: '';
+    width: 3px;
+    height: 44px;
+    background: var(--muted);
+    border-radius: 2px;
+    opacity: 0.5;
+  }
+  #splitter:hover,
+  #splitter:focus {
+    background: var(--wash);
+    outline: 0;
+  }
+  #splitter:hover::after,
+  #splitter:focus::after {
+    background: var(--accent);
+    opacity: 1;
+  }
+}
+#workbench nav {
+  min-height: 50px;
+  padding: 7px 12px;
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+#workbench .seg {
+  background: transparent;
+  padding: 0;
+  border: 1px solid var(--edge);
+}
+#workbench .seg .active {
+  box-shadow: none;
+  background: var(--wash);
+}
+#workbench .seg button {
+  border-radius: 3px;
+  padding: 3px 10px;
+}
+body #summary {
+  background: var(--bg);
+  min-height: 34px;
+  padding: 5px 16px;
+}
+#version {
+  border-radius: 10px;
+}
+#light.ok + #endpoint {
+  color: var(--text);
+}
+#left aside .line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-column-gap: 6px;
+}
+#left aside .line .stretch {
+  display: none;
+}
+#left aside .line #term {
+  max-width: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#left aside .line #source {
+  grid-row: 2;
+  grid-column: 1/-1;
+  margin: 0;
+}
+#left aside .line #comment {
+  margin: 0;
+}
+#left aside .line button {
+  padding: 3px 7px;
+  min-height: 27px;
+}
+#manualLanguage {
+  width: auto;
+}
+@media (max-width: 1150px) {
+  header button,
+  header select {
+    padding: 4px;
+  }
+  #spaces button {
+    padding: 0 6px;
+  }
+  #spaces {
+    margin-left: 8px;
+    padding-left: 6px;
+  }
+}
+
 button,
 input,
 select,
@@ -1016,4 +1160,62 @@ nav {
   #welcome {
     margin-top: 30px;
   }
+}
+#catDialog {
+  width: 730px;
+}
+#catDialog .line {
+  margin-top: 0;
+}
+#catFind {
+  width: 100%;
+  margin: 12px 0;
+}
+#catPicked {
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 100px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+#catPicked button {
+  background: var(--wash);
+  color: var(--accent);
+  min-height: 26px;
+  padding: 3px 6px;
+  margin: 2px;
+}
+#catList {
+  height: 48vh;
+  overflow: auto;
+  margin-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+#catList label {
+  cursor: pointer;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 22px minmax(90px, 38%) 1fr;
+  grid-gap: 6px;
+  margin: 0;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+#catList label:hover {
+  background: var(--wash);
+}
+#catList small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#catList input {
+  margin: 0;
+  min-height: 0;
+  cursor: pointer;
+}
+#catChoose {
+  color: var(--accent);
+  background: var(--wash);
 }

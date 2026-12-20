@@ -1,5 +1,6 @@
 'use strict'
 ;(function () {
+  const D = Documentation.text
   const $ = (id) => document.getElementById(id)
   const sample = 'GET /_search\n{\n  "query": {\n    "match_all": {}\n  },\n  "size": 10\n}'
   const defaultProfile = {
@@ -112,10 +113,12 @@
     loadDocs()
   }
   $('cluster').onchange = () => select(profiles[$('cluster').selectedIndex])
-  async function loadDocs() {
+  async function loadDocs(preserve = false) {
     const ticket = ++generation
     reference = null
-    if ($('manualDialog').open) $('manualDialog').close()
+    if (!preserve && $('manualDialog').open) $('manualDialog').close()
+    if ($('catDialog').open) $('catDialog').close()
+    $('catChoose').hidden = true
     const version = profile.version
     doc(null)
     $('version').textContent = 'ES ' + version + (verified.has(profile) ? ' · 已连接' : ' · 离线参考')
@@ -135,7 +138,9 @@
             : null)
       const delta = key ? await (await fetch('app/docs/' + key + '.json')).json() : null
       if (ticket !== generation) return
+      Documentation.prepare(data, delta)
       reference = Reference(data, version, delta)
+      updateCatButton()
       if (resultRecord && viewer && resultPath) resultDoc(viewer.getCursor())
       if ($('manualDialog').open) lookup()
       describe()
@@ -394,13 +399,13 @@
     const key = path[path.length - 1]
     const api = reference && reference.find(resultRecord.request)
     const note = key && reference && reference.responses.explain(api, path, null, !resultRecord.ok)
-    $('resultKey').textContent = key || '响应结构'
+    $('resultKey').textContent = key || D('响应结构')
     $('resultKey').title = [api && api.id, ...path].filter(Boolean).join(' › ')
     $('resultHint').textContent =
       note ||
       (key
-        ? '当前离线模型未定义此字段的业务含义。路径 ' + path.join('.')
-        : '悬停查看字段，选中文字可固定说明。')
+        ? D('当前离线模型未定义此字段的业务含义。路径 ') + path.join('.')
+        : D('悬停查看字段，选中文字可固定说明。'))
     $('explain').scrollTop = 0
   }
   function tree(value) {
@@ -592,8 +597,8 @@
       parent.appendChild(node)
       return node
     }
-    el(root, 'h3', 'REST 命令 · ' + all.length)
-    const more = el(root, 'button', '更多命令')
+    el(root, 'h3', D('REST 命令 · ') + all.length)
+    const more = el(root, 'button', D('更多命令'))
     let i = 0
     function describeFields(parent, label, fields, depth = 0) {
       if (!fields.length) return
@@ -608,7 +613,7 @@
           if (depth < 7)
             describeFields(
               line,
-              '子字段',
+              D('子字段'),
               field.output
                 ? reference.responses.entries(field.api, field.path, field.type)
                 : reference.children(field.type),
@@ -631,24 +636,24 @@
           const changes = reference.changes(api.id)
           if (changes.length) {
             const section = el(group, 'details', '')
-            el(section, 'summary', '小版本差异 · ' + changes.length + ' 项')
+            el(section, 'summary', D('小版本差异 · ') + changes.length + D(' 项'))
             el(
               section,
               'pre',
               changes.map((x) => x.key + '  ' + x.info).join('\n') +
-                '\n? 表示 URL 参数，: 表示请求体。快照未收录不等于服务端不支持。',
+                D('\n? 表示 URL 参数，: 表示请求体。快照未收录不等于服务端不支持。'),
             )
           }
-          describeFields(group, '路径参数', d.path)
-          describeFields(group, 'URL 参数', d.query)
-          describeFields(group, '请求体', d.body)
-          describeFields(group, '响应字段', d.response)
+          describeFields(group, D('路径参数'), d.path)
+          describeFields(group, D('URL 参数'), d.query)
+          describeFields(group, D('请求体'), d.body)
+          describeFields(group, D('响应字段'), d.response)
           for (const [title, fields] of [
-            ['请求', d.body],
-            ['响应', d.response],
+            [D('请求'), d.body],
+            [D('响应'), d.response],
           ]) {
             if (fields.length) {
-              el(group, 'small', title + '结构 · 尖括号表示类型，字段不一定同时出现')
+              el(group, 'small', title + D('结构 · 尖括号表示类型，字段不一定同时出现'))
               el(
                 group,
                 'pre',
@@ -658,7 +663,7 @@
                   2,
                 ),
               )
-            } else el(group, 'small', title + '未提供固定对象结构。 ')
+            } else el(group, 'small', title + D('未提供固定对象结构。 '))
           }
         }
         group.open = all.length === 1 || api.id === q
@@ -676,7 +681,7 @@
     const warning = reference.caution(q, q === 'interval' ? ['date_histogram'] : [], 'search')
     scope.textContent = [reference.badge, warning, ...reference.compare(q)].filter(Boolean).join('\n')
     scope.classList.toggle('warning', !reference.matched || !!warning)
-    $('manualDialog').querySelector('h2').textContent = 'ES ' + profile.version[0] + '.x 离线手册'
+    $('manualDialog').querySelector('h2').textContent = 'ES ' + profile.version[0] + D('.x 离线手册')
     directory(q)
     $('recipes').textContent = ''
     for (const id of Guide.ids) {
@@ -685,7 +690,7 @@
       const group = document.createElement('details'),
         title = document.createElement('summary'),
         lead = document.createElement('p')
-      title.textContent = g.title + ' · 请求与响应'
+      title.textContent = g.title + D(' · 请求与响应')
       lead.textContent = g.intro
       group.append(title, lead)
       group.open =
@@ -696,7 +701,7 @@
       ]) {
         const label = document.createElement('b'),
           code = document.createElement('pre')
-        label.textContent = out ? '响应示例 · 字段说明' : '请求正文 · 参数设置'
+        label.textContent = out ? D('响应示例 · 字段说明') : D('请求正文 · 参数设置')
         code.textContent = Guide.annotated(body, out)
         group.append(label, code)
       }
@@ -707,8 +712,8 @@
       reference.version +
       ' · ' +
       list.length +
-      ' 项' +
-      (list.length > 100 ? '，显示前 100 项，请细化关键词' : '')
+      D(' 项') +
+      (list.length > 100 ? D('，显示前 100 项，请细化关键词') : '')
     $('matches').textContent = ''
     for (const item of list.slice(0, 100)) {
       const line = document.createElement('section'),
@@ -724,7 +729,7 @@
         const details = document.createElement('details'),
           summary = document.createElement('summary'),
           example = document.createElement('pre')
-        summary.textContent = 'JSON 写法 · 结构示意'
+        summary.textContent = D('JSON 写法 · 结构示意')
         example.textContent = JSON.stringify(values, null, 2)
         details.append(summary, example)
         line.appendChild(details)
@@ -815,12 +820,13 @@
   let lastDoc
   function doc(item) {
     lastDoc = item
-    $('term').textContent = item ? item.key : '离线参考'
+    $('term').title = item ? item.key : ''
+    $('term').textContent = item ? item.key : D('离线参考')
     $('source').textContent = reference ? reference.badge + ' · Elastic JS ' + reference.version : ''
     $('source').classList.toggle('warning', !!reference && !reference.matched)
     $('note').textContent = item
       ? item.info + (item.type && item.info.indexOf(item.type) < 0 ? '\n' + item.type : '')
-      : '光标移到参数上看用法。点击补全或使用旁边的快捷键。输入 {} 或在空括号中按 Enter 插入模板。'
+      : D('光标移到参数上看用法。点击补全或使用旁边的快捷键。输入 {} 或在空括号中按 Enter 插入模板。')
     const example = item && item.sample
     $('syntax').hidden = !example
     $('syntax').textContent = example || ''
@@ -858,11 +864,21 @@
     return {
       ...item,
       info: hint && !item.info.includes(hint) ? hint + ' ' + item.info : item.info,
-      sample: a.params
-        ? '?' + item.key + '=' + String(item.type === 'boolean' ? true : item.values[0] || '…')
-        : ex
-          ? JSON.stringify(ex, null, 2)
-          : '',
+      sample:
+        !a.params && item.values && item.values.length
+          ? JSON.stringify(
+              {
+                [item.key]:
+                  /boolean/.test(item.type) && item.values[0] === 'true' ? true : item.values[0],
+              },
+              null,
+              2,
+            )
+          : a.params
+            ? '?' + item.key + '=' + String(item.type === 'boolean' ? true : item.values[0] || '…')
+            : ex
+              ? JSON.stringify(ex, null, 2)
+              : '',
     }
   }
   function describe(pos) {
@@ -874,6 +890,16 @@
       const key =
         line.slice(0, pos.ch).match(/[\w.]*$/)[0] + line.slice(pos.ch).match(/^[\w.]*/)[0] ||
         (line.match(/"([^"]+)"\s*:/) || [])[1]
+      if (a.params && a.r) {
+        const api = reference.find(a.r)
+        if (api) {
+          const u = reference.completion.url(api, a.items, line, pos.ch)
+          if (u && u.kind === 'urlValue') {
+            const entry = u.items.find((x) => x.key === line.slice(u.from, u.to))
+            if (entry) return doc(entry)
+          }
+        }
+      }
       const item = a.items.find((x) => x.key === key)
       if (!item && a.r) {
         const api = reference.find(a.r)
@@ -885,7 +911,7 @@
       if (a.stack && a.stack[a.stack.length - 1] === 'range' && key) {
         return doc({
           key,
-          info: '这里填写实际索引字段名。数值字段用数字，日期字段可用日期数学表达式。',
+          info: D('这里填写实际索引字段名。数值字段用数字，日期字段可用日期数学表达式。'),
           sample: JSON.stringify({ [key]: { gte: 100, lt: 500 } }, null, 2),
         })
       }
@@ -938,7 +964,7 @@
       kind = 'method'
       items = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD', 'PATCH'].map((key) => ({
         key,
-        info: 'HTTP 请求方法',
+        info: D('HTTP 请求方法'),
       }))
     } else {
       let a
@@ -954,13 +980,20 @@
       if (value && !comment && language === 'rest') {
         const field = items.find((x) => x.key === value[1])
         if (field && field.values.length) {
-          kind = field.type === 'boolean' ? 'boolean' : 'value'
+          kind =
+            field.values.includes('true') && field.values.includes('false') && line[from - 1] !== '"'
+              ? 'boolean'
+              : 'value'
           items = field.values.map((key) => ({ key, type: field.type, info: field.info }))
         } else return
       }
       if (language === 'esql') kind = 'esql'
-      else if (a.params) kind = 'param'
-      else if (a.header && !comment) {
+      else if (a.params && !comment) {
+        const api = reference.find(a.r)
+        const u = api && reference.completion.url(api, items, line, pos.ch)
+        if (!u) return
+        ;({ kind, items, from, to, partial } = u)
+      } else if (a.header && !comment) {
         kind = 'path'
         const method = pre.trim().split(/\s/)[0]
         const prefix = pre.match(/\S*$/)[0]
@@ -973,14 +1006,23 @@
     if (comment) kind = 'comment'
     const list = items
       .filter((x) => x.key.toLowerCase().startsWith(partial.toLowerCase()))
-      .sort((a, b) => a.key.length - b.key.length)
+      .sort(
+        (a, b) =>
+          Number((a.canonical && a.canonical !== a.key) || false) -
+            Number((b.canonical && b.canonical !== b.key) || false) || a.key.length - b.key.length,
+      )
       .map((item) => {
         const k = item.key
         let text = k
         if (kind === 'comment') text += ' — ' + item.info.replace(/\s+/g, ' ')
-        if (kind === 'value' && line[from - 1] !== '"') text = JSON.stringify(k)
+        if (
+          (kind === 'value' || (kind === 'boolean' && !['true', 'false'].includes(k))) &&
+          line[from - 1] !== '"'
+        )
+          text = JSON.stringify(k)
+        else if (kind === 'value' && line[to] !== '"') text += '"'
         if (kind === 'method' && !post.startsWith(' ')) text += ' '
-        if (kind === 'param' && !post.startsWith('=')) text += '='
+        if (kind === 'param' && line[to] !== '=') text += '='
         if (kind === 'field') {
           const quoted = line[from - 1] === '"',
             closed = line[to] === '"'
@@ -1006,6 +1048,17 @@
     }
     const result = { from: { line: pos.line, ch: from }, to: { line: pos.line, ch: to }, list }
     CodeMirror.on(result, 'select', (x) => doc(x.item))
+    CodeMirror.on(result, 'pick', (x) => {
+      if (
+        (kind === 'param' && x.text.endsWith('=')) ||
+        (kind === 'field' && x.item.values && x.item.values.length && x.text.endsWith(': '))
+      ) {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          if (cm.hasFocus() && !cm.state.completionActive) complete()
+        }, 30)
+      }
+    })
     return result
   }
   function complete() {
@@ -1024,12 +1077,121 @@
   })
   cm.on('inputRead', (editor, change) => {
     clearTimeout(timer)
-    if (!composing && change.origin === '+input' && /[\w"/]$/.test(change.text.join('')))
+    if (
+      !composing &&
+      change.origin === '+input' &&
+      (/[\w"/.]$/.test(change.text.join('')) ||
+        (/[?&=,:]$/.test(change.text.join('')) &&
+          /^\s*\w+\s+\S*\?/.test(editor.getLine(change.from.line))))
+    )
       timer = setTimeout(() => {
         if (!composing && !cm.state.completionActive && cm.hasFocus()) complete()
       }, 180)
   })
-  cm.on('cursorActivity', () => describe())
+  function updateCatButton() {
+    $('catChoose').hidden = true
+    if (!reference || language !== 'rest') return
+    const m = cm.getLine(cm.getCursor().line).match(/^\s*GET\s+(\/?_cat\/\S+)/i)
+    if (m)
+      $('catChoose').hidden = !reference.completion.columns(
+        reference.find({ method: 'GET', path: m[1] }),
+      ).length
+  }
+  cm.on('cursorActivity', () => {
+    updateCatButton()
+    describe()
+  })
+  cm.on('changes', updateCatButton)
+  cm.on('swapDoc', updateCatButton)
+  const catDialog = $('catDialog')
+  $('catClose').onclick = () => catDialog.close()
+  catDialog.onclose = () => {
+    $('catList').textContent = ''
+    $('catPicked').textContent = ''
+    $('catFind').oninput = $('catApply').onclick = null
+    cm.focus()
+  }
+  $('catChoose').onclick = () => {
+    const r = current(),
+      api = reference.find(r)
+    const columns = reference.completion.columns(api)
+    if (!columns.length) return
+    const row = r.first,
+      line = cm.getLine(row),
+      offset = line.indexOf(r.path)
+    const match = r.path.match(/[?&]h=([^&]*)/)
+    const chosen = match ? match[1].split(',').filter(Boolean) : []
+    const canonical = (k) => {
+      const item = columns.find((c) => c.key === k)
+      return item ? item.canonical : k
+    }
+    const panel = $('catList')
+    $('catTitle').textContent = api.id + D(' · 返回列')
+    $('catFind').value = ''
+    function draw() {
+      const q = $('catFind').value.toLowerCase().trim()
+      panel.textContent = ''
+      $('catPicked').textContent = ''
+      for (const key of chosen) {
+        const chip = document.createElement('button')
+        chip.textContent = key + ' ×'
+        chip.onclick = () => {
+          chosen.splice(chosen.indexOf(key), 1)
+          draw()
+        }
+        $('catPicked').appendChild(chip)
+      }
+      if (!chosen.length)
+        $('catPicked').textContent = D('未选列时使用服务端默认列。勾选顺序即显示顺序。')
+      for (const x of columns) {
+        if (x.key !== x.canonical || ![x.key, x.info].join(' ').toLowerCase().includes(q)) continue
+        const label = document.createElement('label'),
+          box = document.createElement('input'),
+          title = document.createElement('b'),
+          note = document.createElement('small')
+        box.type = 'checkbox'
+        box.value = x.key
+        box.checked = chosen.some((k) => canonical(k) === x.key)
+        box.onchange = () => {
+          if (box.checked) chosen.push(x.key)
+          else
+            for (let i = chosen.length - 1; i >= 0; i--)
+              if (canonical(chosen[i]) === x.key) chosen.splice(i, 1)
+          draw()
+        }
+        title.textContent = x.key
+        note.textContent = x.info
+        label.append(box, title, note)
+        panel.appendChild(label)
+      }
+      if (!panel.children.length) panel.textContent = D('没有匹配的列')
+    }
+    $('catFind').oninput = () => {
+      draw()
+      panel.scrollTop = 0
+    }
+    $('catApply').onclick = () => {
+      const value = chosen.join(',')
+      const next = match
+        ? r.path
+            .replace(/[?&]h=[^&]*/, (m) => (value ? m[0] + 'h=' + value : ''))
+            .replace(/^([^?&]*)&/, '$1?')
+        : r.path +
+          (value ? (/[?&]$/.test(r.path) ? '' : r.path.includes('?') ? '&' : '?') + 'h=' + value : '')
+      if (next !== r.path && cm.getLine(row) === line)
+        cm.replaceRange(
+          next,
+          { line: row, ch: offset },
+          { line: row, ch: offset + r.path.length },
+          'complete',
+        )
+      catDialog.close()
+    }
+    if (cm.state.completionActive) cm.closeHint()
+    catDialog.showModal()
+    draw()
+    $('catFind').focus()
+  }
   let hover
   $('edit').addEventListener('mousemove', (e) => {
     clearTimeout(hover)
@@ -1126,12 +1288,12 @@
       )
     else cm.setCursor({ line: from.line + 1, ch: indent.length + 2 })
     cm.getDoc().changeGeneration(true)
-    message('已插入模板，Ctrl + Z 可还原为空对象')
+    message(D('已插入模板，Ctrl + Z 可还原为空对象'))
     return true
   }
   $('template').onclick = () => {
     cm.focus()
-    if (!fillTemplate(true)) message('请将光标放在支持模板的空对象中，已有内容不会被覆盖。')
+    if (!fillTemplate(true)) message(D('请将光标放在支持模板的空对象中，已有内容不会被覆盖。'))
   }
   function pair() {
     const pos = cm.getCursor()
@@ -1186,5 +1348,72 @@
     busy: () => busy,
     message,
   })
+  function docMode(mode, refresh) {
+    Documentation.select(mode, navigator.language)
+    const en = Documentation.en
+    for (const id of ['docLanguage', 'manualLanguage']) {
+      const select = $(id)
+      select.value = mode
+      select.options[0].textContent = en ? 'Browser · EN' : '跟随浏览器 · 中'
+      select.onchange = () => {
+        localStorage.setItem('sense.docLanguage', select.value)
+        docMode(select.value, true)
+      }
+    }
+    const labels = {
+      done: ['关闭', 'Close'],
+      docs: ['离线手册', 'Reference'],
+      template: ['填模板', 'Template'],
+      comment: ['＋ 注释', '＋ Comment'],
+      catChoose: ['选列', 'Columns'],
+      catClose: ['取消', 'Cancel'],
+      catApply: ['应用', 'Apply'],
+      complete: ['补全', 'Suggest'],
+    }
+    for (const [id, values] of Object.entries(labels)) $(id).textContent = values[en ? 1 : 0]
+    $('lookup').placeholder = en
+      ? 'Find a path, parameter, type or description, e.g. date_histogram'
+      : '搜索路径、参数、类型或说明，例如 date_histogram'
+    $('catFind').placeholder = en ? 'Search columns, aliases or descriptions' : '搜索列名、别名或说明'
+    $('template').title = en
+      ? 'Fill the empty object without replacing existing parameters'
+      : '填入当前空对象，不覆盖已有参数'
+    $('comment').title = en ? 'Insert reference as a // comment' : '将当前参考插入为 // 注释'
+    if (!refresh) return
+    if (cm.state.completionActive) cm.closeHint()
+    Guide = makeGuide()
+    ResponseHelp = makeResponseHelp()
+    Completion = makeCompletion()
+    Reference = makeReference()
+    loadDocs(true)
+  }
+  function preference() {
+    return localStorage.getItem('sense.docLanguage') || 'auto'
+  }
+  docMode(preference())
+  window.addEventListener('languagechange', () => {
+    if (preference() === 'auto') docMode('auto', true)
+  })
+  const splitter = $('splitter')
+  function resize(percent) {
+    const width = Math.round(Math.min(68, Math.max(32, percent)))
+    $('workbench').style.setProperty('--split', width + '%')
+    splitter.setAttribute('aria-valuenow', width)
+    cm.refresh()
+    if (viewer) viewer.refresh()
+  }
+  splitter.onpointerdown = (e) => splitter.setPointerCapture(e.pointerId)
+  splitter.onpointermove = (e) => {
+    if (!splitter.hasPointerCapture(e.pointerId)) return
+    const rect = $('workbench').getBoundingClientRect()
+    resize(((e.clientX - rect.left) * 100) / rect.width)
+  }
+  splitter.ondblclick = () => resize(50)
+  splitter.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      resize(Number(splitter.getAttribute('aria-valuenow')) + (e.key === 'ArrowLeft' ? -2 : 2))
+    } else if (e.key === 'Home') resize(50)
+  }
   select(profile)
 })()

@@ -208,6 +208,15 @@ test('Every bundled REST endpoint has a directory entry and path hints', () => {
     const delta = db.index[ver.split('.')[1]] ? require('../app/docs/' + ver + '.json') : null
     const c = ref(db, ver + '.0', delta),
       items = c.commandsFor()
+    const settings = c.entries({ method: 'PUT', path: '/products' }, ['settings'])
+    assert.ok(
+      settings.some((x) => x.key === 'index.refresh_interval' && x.values.includes('30s')),
+      ver,
+    )
+    assert.ok(
+      settings.some((x) => x.key === 'index.number_of_replicas'),
+      ver,
+    )
     const hints = {}
     assert.equal(
       items.length,
@@ -216,6 +225,12 @@ test('Every bundled REST endpoint has a directory entry and path hints', () => {
     )
     for (const { api, paths } of items) {
       const doc = c.describe(api)
+      if (api.id.startsWith('cat.') && doc.query.some((x) => x.key === 'h')) {
+        const columns = c.completion.columns(api)
+        assert.ok(columns.length, ver + ' ' + api.id)
+        assert.equal(new Set(columns.map((x) => x.key)).size, columns.length)
+        for (const x of columns) assert.ok(x.info, ver + ' ' + api.id + ' ' + x.key)
+      }
       assert.ok(doc.query.some((x) => x.key === 'pretty'))
       assert.notEqual(c.summary(api), api.id, ver + ' ' + api.id)
       for (const method of api.methods) {
@@ -391,4 +406,50 @@ test('Assistant drafts are search-only and bounded', () => {
   assert.doesNotMatch(source, /innerHTML|eval\(|XMLHttpRequest|sendBeacon|WebSocket/)
   assert.equal((source.match(/\bfetch\(/g) || []).length, 1)
   assert.match(source, /fetch\(config.url/)
+})
+test('Offline language tables cover each client snapshot and local field note', () => {
+  const vm = require('node:vm')
+  const scope = vm.createContext({ Sense: S })
+  for (const file of [
+    'doc-en',
+    'doc-zh',
+    'language',
+    'guide',
+    'response-fields',
+    'response',
+    'cat-819',
+    'completion',
+    'reference',
+  ])
+    vm.runInContext(fs.readFileSync('app/' + file + '.js', 'utf8'), scope)
+  const doc = vm.runInContext('Documentation', scope)
+  for (const [browser, en] of [
+    ['zh-CN', false],
+    ['zh-TW', false],
+    ['en-US', true],
+    ['de', true],
+  ]) {
+    doc.select('auto', browser)
+    assert.equal(doc.en, en)
+  }
+  const notes = doc.fields(require('../app/response-fields'))
+  for (const text of Object.values(notes)) assert.doesNotMatch(text, /[\u3400-\u9fff]|%s|▁/)
+  assert.match(notes.task_max_waiting_in_queue_millis, /milliseconds/)
+  assert.match(notes.active_primary_shards, /primary shards/)
+  doc.select('zh', 'en-US')
+  for (const file of fs.readdirSync('app/docs').filter((f) => f.endsWith('.json'))) {
+    const d = JSON.parse(fs.readFileSync('app/docs/' + file))
+    doc.prepare(d)
+    function check(s) {
+      if (s) assert.match(s, /[\u3400-\u9fff]/, file + ' ' + s.slice(0, 60))
+    }
+    for (const map of [d.graph, d.fields, d.outputs, d.responseModels]) {
+      for (const row of Object.values(map || {}))
+        for (const item of Object.values(row)) if (item) check(item[1])
+    }
+    for (const a of d.apis || d.extra || [])
+      for (const item of Object.values(a.doc || {})) check(item[1])
+    for (const row of [d.summaries, ...Object.values(d.responseNotes || {})])
+      Object.values(row || {}).forEach(check)
+  }
 })

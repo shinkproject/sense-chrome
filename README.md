@@ -1,6 +1,14 @@
 # Sense · 离线 Elasticsearch 工作台
 
-**0.2.0-beta.4** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
+**0.2.0-beta.5** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
+
+## 补全和语言
+
+- 在建索引请求的 `settings` 中输入 `"index.`，可继续选择 `index.refresh_interval` 等完整键名和建议值。也支持嵌套的 `index`、映射类型和集群的 `persistent`、`transient`。候选值包含示例，修改前请核对设置是否允许动态更新。
+- 在 `GET /_cat/indices?h=` 后选择列名，输入逗号继续选列。也可以点击「选列」按列名、别名和说明搜索。用 `s=docs.count:desc` 排序，添加 `format=json` 可在表格里查看。CAT 基于本地版本快照及 ES 8.19 的列名和别名，其他版本可能存在差异。
+- 工具栏与手册内均可选择文档语言。默认跟随浏览器，中文环境使用简体中文，其他环境使用英语。手动选择在本机保存。补全、悬停说明、版本提示和新插入的注释同步切换。已有请求、注释和结果保持原样。控制台其他界面保留中文，API 名称、类型和枚举保留原文。
+- 全部参考内容随包安装，切换语言无需联网。部分说明采用机器翻译和摘要，可能存在术语误差。执行生产操作前请核对目标版本和参数。
+- 拖动分隔条调整编辑器宽度，双击恢复均分。键盘聚焦分隔条后可用左右方向键调整，Home 恢复均分。
 
 请先阅读[预发布说明及验收记录](BETA.md)。此版本用于测试，建议先使用只读账号。
 
@@ -36,8 +44,8 @@
 
 | 浏览器 | 文件 | 说明 |
 | --- | --- | --- |
-| Chrome 79 至 108 | `sense-0.2.0-beta.4-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
-| Chrome 109 及更新版 | `sense-0.2.0-beta.4-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
+| Chrome 79 至 108 | `sense-0.2.0-beta.5-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
+| Chrome 109 及更新版 | `sense-0.2.0-beta.5-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
 
 1. 在联网的准备机上取得 ZIP 和 SHA256SUMS。Windows 可用 `Get-FileHash 文件名.zip -Algorithm SHA256` 比对。
 2. 将对应 ZIP 拷到目标机并解压到固定目录。不要同时启用两个版本。
