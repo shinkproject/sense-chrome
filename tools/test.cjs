@@ -191,11 +191,27 @@ test('Both installable archives, hash and file list', async () => {
     const z = await zip.loadAsync(bytes, { checkCRC32: true })
     const m = JSON.parse(await z.file('manifest.json').async('string'))
     assert.equal(m.manifest_version, mv)
+    assert.equal(m.version, require('../manifest.json').version)
+    assert.equal(m.version_name, require('../manifest.json').version_name)
+    for (const file of [
+      'LICENSE',
+      'LICENSES/Apache-2.0.txt',
+      'NOTICE.md',
+      'app/vendor/LICENSE',
+      'RELEASE.md',
+    ]) {
+      assert.ok(z.file(file), file)
+    }
+    assert.match(await z.file('LICENSE').async('string'), /LicenseRef-MITNC-1.0/)
+    assert.match(await z.file('LICENSES/Apache-2.0.txt').async('string'), /Apache License/)
     assert.equal(m.minimum_chrome_version, mv === 2 ? '79' : '109')
     assert.ok(mv === 2 ? m.browser_action : m.action)
     for (const path of Object.keys(z.files))
       if (!z.files[path].dir && path !== 'manifest.json') {
-        assert.match(path, /^(app\/|icons\/|LICENSE|index.html|README.md|BETA.md|NOTICE.md)/)
+        assert.match(
+          path,
+          /^(app\/|icons\/|LICENSE|RELEASE.md|CHANGELOG.md|index.html|README.md|BETA.md|NOTICE.md)/,
+        )
         assert.deepEqual(await z.file(path).async('nodebuffer'), fs.readFileSync(path))
       }
   }

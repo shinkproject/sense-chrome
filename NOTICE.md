@@ -1,4 +1,8 @@
-Sense Chrome · based on StephaneBour/sense-chrome and elastic/sense. Apache License 2.0. Modified console, transport, completion, offline references and packaging.
+# Sense Chrome 2.0 licensing and attribution
+
+The fork's derivative work as a whole and original contributions controlled by breadkiller are distributed under MIT + NO CLAUDE 1.0 (LicenseRef-MITNC-1.0). See LICENSE. License text adapted from https://github.com/the-shop/mitnc with the copyright line changed. This notice does not change the rights already granted in earlier releases or restrict independent rights in upstream and third-party material.
+
+Upstream Sense Chrome (https://github.com/StephaneBour/sense-chrome) and Sense (https://github.com/elastic/sense, Copyright 2012–2014 Elasticsearch BV) retain their Apache License 2.0 terms. See LICENSES/Apache-2.0.txt. These terms cover the original material, including the icons and retained legacy sources. Bundled third-party code retains its own notices. This fork replaced the editor, transport, offline reference, completion engine, packaging and user interface, modified the manifest and documentation, and added optional model-assisted features.
 
 CodeMirror 5.65.21 © Marijn Haverbeke and contributors. MIT license in app/vendor/LICENSE.
 

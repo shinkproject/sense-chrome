@@ -1,7 +1,18 @@
 const fs = require('fs'),
   zip = require('jszip'),
   crypto = require('crypto')
-const files = ['index.html', 'app', 'icons', 'LICENSE', 'NOTICE.md', 'README.md', 'BETA.md']
+const files = [
+  'index.html',
+  'app',
+  'icons',
+  'LICENSE',
+  'LICENSES',
+  'RELEASE.md',
+  'CHANGELOG.md',
+  'NOTICE.md',
+  'README.md',
+  'BETA.md',
+]
 async function build(mv) {
   const m = structuredClone(require('../manifest.json')),
     z = new zip()

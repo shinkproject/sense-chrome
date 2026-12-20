@@ -1,0 +1,39 @@
+name: Publish Sense 2.0.0
+on:
+  push:
+    tags: ['v2.0.0']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: sense-release-2.0.0
+
+jobs:
+  publish:
+    if: github.repository == 'shinkproject/sense-chrome'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: refs/tags/v2.0.0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Build and test both manifests
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm test
+          cd dist
+          sha256sum --check SHA256SUMS
+          diff -u ../.github/v2.0.0.sha256 SHA256SUMS
+      - name: Publish verified archives with release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.0.0 --verify-tag --latest \
+            --title 'Sense 2.0.0 · 离线 Elasticsearch 工作台' \
+            --notes-file RELEASE.md \
+            dist/sense-2.0.0-mv2.zip dist/sense-2.0.0-mv3.zip dist/SHA256SUMS

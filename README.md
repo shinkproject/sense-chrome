@@ -1,6 +1,6 @@
 # Sense · 离线 Elasticsearch 工作台
 
-**0.2.0-beta.5** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
+**2.0.0** 面向内网和隔离网络的 Chrome 扩展。适用于 Elasticsearch 6.x 至 9.x 的 REST 调试、搜索、聚合、ES|QL 和结果导出。基于 [StephaneBour/sense-chrome](https://github.com/StephaneBour/sense-chrome) 和 elastic/sense，由社区独立维护。
 
 ## 补全和语言
 
@@ -10,7 +10,7 @@
 - 全部参考内容随包安装，切换语言无需联网。部分说明采用机器翻译和摘要，可能存在术语误差。执行生产操作前请核对目标版本和参数。
 - 拖动分隔条调整编辑器宽度，双击恢复均分。键盘聚焦分隔条后可用左右方向键调整，Home 恢复均分。
 
-请先阅读[预发布说明及验收记录](BETA.md)。此版本用于测试，建议先使用只读账号。
+阅读 [2.0 发布说明](RELEASE.md) 和 [历史测试记录](BETA.md)。首次使用建议连接只读测试账号。
 
 ## 控制台与集群问答
 
@@ -44,8 +44,8 @@
 
 | 浏览器 | 文件 | 说明 |
 | --- | --- | --- |
-| Chrome 79 至 108 | `sense-0.2.0-beta.5-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
-| Chrome 109 及更新版 | `sense-0.2.0-beta.5-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
+| Chrome 79 至 108 | `sense-2.0.0-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
+| Chrome 109 及更新版 | `sense-2.0.0-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
 
 1. 在联网的准备机上取得 ZIP 和 SHA256SUMS。Windows 可用 `Get-FileHash 文件名.zip -Algorithm SHA256` 比对。
 2. 将对应 ZIP 拷到目标机并解压到固定目录。不要同时启用两个版本。
@@ -76,7 +76,7 @@ GET /products/_search
 
 - **Ctrl / Cmd + Enter** 执行，运行中再次点击可取消浏览器请求。取消不保证服务端任务终止。
 - **F2** 或“补全”打开候选列表，方向键选择，Enter 或 Tab 接受，Esc 关闭。按钮旁可以改键或关闭手动快捷键，选项保存在本机。
-- 在请求行下输入 `{}` 或在空括号中按 Enter，自动填入带中文注释的常用参数。已有空对象可点“填模板”。Ctrl + Z 撤回展开。不会自动执行请求。模板只用于 REST，批量 NDJSON 不自动填充。部分接口只给出注释中的参数结构，需自行调整类型、逗号和取值。
+- 在请求行下输入 `{}` 或在空括号中按 Enter，自动填入带当前文档语言注释的常用参数。已有空对象可点“填模板”。Ctrl + Z 撤回展开。不会自动执行请求。模板只用于 REST，批量 NDJSON 不自动填充。部分接口只给出注释中的参数结构，需自行调整类型、逗号和取值。
 - **折叠** 点击请求区或 JSON 响应区行号旁的三角。请求区也可以按 Alt + L。小型 JSON 响应默认显示可折叠结构，较大响应优先保留分页原文。悬停响应字段可查看常用字段的解释。
 - 在离线手册搜索 `_reindex`、`range`，查看请求和响应示例。示例仅说明结构，不代表当前集群中的数据。重建前替换 source.index、dest.index，核对目标映射、op_type 和数量限制。
 - **Ctrl / Cmd + I** 格式化当前 JSON。NDJSON 保持原换行。
@@ -122,4 +122,8 @@ npm test
 
 维护者可在联网构建机运行 `npm run knowledge`，根据 package-lock.json 和 tools/clients.json 校验、提取官方客户端元数据。重新生成后检查差异并重新执行 npm test。安装和使用插件不需要 Node.js 或 npm。根目录中的旧 src、kb、lib 和 tests 保留供上游对照，不进入发行包。请使用 npm 构建或 package.sh。
 
-[Apache-2.0](LICENSE) · [第三方声明](NOTICE.md) · [历史记录](CHANGELOG.md)
+## 许可范围
+
+本分支由上游改造而来。自 2.0.0 起，衍生作品整体及维护者有权许可的新增内容按 [MIT + NO CLAUDE 1.0](LICENSE) 提供，标识为 `LicenseRef-MITNC-1.0`。该许可允许一般商业使用，排除 Anthropic 及协议第 2 条定义的相关主体，并要求再分发保留排除条款。这是源码可见的限制性许可，不符合 OSI 开源定义。上游和既有版本已授予的权利不变。原项目、图标、客户端数据和其他第三方内容按各自许可提供。
+
+[原 Apache-2.0 许可](LICENSES/Apache-2.0.txt) · [第三方声明](NOTICE.md) · [历史记录](CHANGELOG.md)
