@@ -44,8 +44,18 @@
 
 | 浏览器 | 文件 | 说明 |
 | --- | --- | --- |
-| Chrome 79 至 108 | `sense-2.0.0-mv2.zip` | 旧版扩展接口，仅在允许 MV2 的旧环境中使用 |
-| Chrome 109 及更新版 | `sense-2.0.0-mv3.zip` | 包括 Win7 常用的 Chrome 109。新版 Chrome 已移除 MV2 |
+| Chrome 79 至 108 | `sense-2.0.0-mv2.zip` | 包括已支持 MV3 的 Chrome 88 至 108 |
+| Chrome 109 及更新版 | `sense-2.0.0-mv3.zip` | Windows 7 上的 Chrome 109 也选此包 |
+
+### 为什么提供两个包，且以 Chrome 109 为界？
+
+Chrome 79 只能使用 Manifest V2（MV2），而 [Chrome 139 起已完全移除 MV2 支持](https://developer.chrome.com/docs/extensions/develop/migrate/mv2-deprecation-timeline)。为了兼顾这两端，Sense 从同一份代码构建两个包。两者共用编辑器、离线文档和查询功能，构建时按浏览器要求调整后台运行方式、工具栏按钮、主机权限和内容安全策略。
+
+**109 是 Sense 2.0.0 的 MV3 安装下限。** [Chrome 从 88 起就支持 MV3](https://developer.chrome.com/blog/new-in-chrome-88)，但 109 是 [最后支持 Windows 7 的 Chrome 版本](https://support.google.com/chrome/a/answer/7100626?hl=zh-Hans)，也是本项目实际验证过的最低 MV3 版本。为避免把未经验证的早期 MV3 版本列为支持范围，项目在 [manifest.json](manifest.json) 中将 MV3 的最低版本设为 109。因此 Chrome 88 至 108 安装本版时仍需选择 MV2 包。
+
+2.0.0 已在 Chromium 79 上验证 MV2，在 Chromium 109 和 Chrome 158 上验证 MV3。测试未覆盖每个中间版本，也未在 Windows 7 真机上验证。
+
+### 安装步骤
 
 1. 在联网的准备机上取得 ZIP 和 SHA256SUMS。Windows 可用 `Get-FileHash 文件名.zip -Algorithm SHA256` 比对。
 2. 将对应 ZIP 拷到目标机并解压到固定目录。不要同时启用两个版本。
